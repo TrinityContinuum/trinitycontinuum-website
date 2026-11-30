@@ -5,7 +5,7 @@ const fs=require('fs');
 const sitemap=fs.readFileSync('sitemap.xml','utf8');
 const siteRoutes=[...sitemap.matchAll(/<loc>https:\/\/trinitycontinuum\.com\/([^<]*)<\/loc>/g)]
   .map(m=>m[1] || 'index.html?view=site');
-const supportingRoutes=['full-site.html','engineering-overview.html','gold-request.html','project-interest.html'];
+const supportingRoutes=['full-site.html','engineering-overview.html','gold-request.html','project-interest.html','planning-center.html','customer-resources.html'];
 const routes=[...new Set([...siteRoutes,...supportingRoutes])];
 // Cover every sitemap route and supporting customer route at two viewport sizes.
 // Automated WCAG 2.x diagnostics are a necessary subset, not a human WCAG audit.

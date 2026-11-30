@@ -341,3 +341,33 @@ test('restricted-network visitor retains direct corporate email contact without 
   await expect(page.getByRole('link',{name:'Book an available meeting',exact:true})).toHaveAttribute('href','https://calendar.app.google/dx5S2f4fAF84Mv5V8');
   expect(posts).toEqual([]);
 });
+
+
+// Reproducible local laboratory baseline, not field Core Web Vitals or a
+// public-network speed claim. External services are blocked, not benchmarked.
+for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900},mobile:{width:390,height:844}})) {
+  test('local performance baseline '+device, async ({browser}) => {
+    const routes=['index.html?view=site','film-presentations.html','publications.html','planning-center.html','customer-resources.html'];
+    for(const route of routes){
+      const context=await browser.newContext({viewport,reducedMotion:'reduce',serviceWorkers:'block'});
+      try{
+        await context.route('**/*', req => new URL(req.request().url()).origin===new URL(BASE).origin ? req.continue() : req.abort('blockedbyclient'));
+        const page=await context.newPage();
+        const response=await page.goto(BASE+'/'+route,{waitUntil:'load'});
+        expect(response.status()).toBe(200);
+        await expect(page.locator('main')).toBeVisible();
+        const sample=await page.evaluate(()=>{
+          const n=performance.getEntriesByType('navigation')[0];
+          if(!n)throw Error('missing navigation entry');
+          const resources=performance.getEntriesByType('resource').filter(r=>new URL(r.name,location.href).origin===location.origin);
+          return {ttfbMs:n.responseStart-n.requestStart,domContentLoadedMs:n.domContentLoadedEventEnd-n.startTime,loadMs:n.loadEventEnd-n.startTime,localRequests:resources.length+1,transferBytes:n.transferSize+resources.reduce((s,r)=>s+r.transferSize,0),decodedBytes:n.decodedBodySize+resources.reduce((s,r)=>s+r.decodedBodySize,0)};
+        });
+        for(const value of Object.values(sample))expect(Number.isFinite(value)&&value>=0).toBe(true);
+        expect(sample.localRequests).toBeGreaterThan(0);
+        expect(sample.decodedBytes).toBeGreaterThan(0);
+        expect(sample.loadMs).toBeGreaterThan(0);
+        console.log('TRINITY_LOCAL_PERF '+JSON.stringify({device,route,...sample}));
+      }finally{await context.close();}
+    }
+  });
+}
