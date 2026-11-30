@@ -371,3 +371,47 @@ for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900}
     }
   });
 }
+
+
+// R14: original gallery assets must not be fetched before the visitor reaches
+// the gallery. Scrolling and keyboard zoom must still load the exact originals.
+for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900},mobile:{width:390,height:844}})) {
+  test('gallery defers offscreen originals and retains enlargement '+device, async ({browser}) => {
+    const context=await browser.newContext({viewport,reducedMotion:'reduce',serviceWorkers:'block'});
+    try{
+      const requested=[];
+      await context.route('**/*', route => {
+        const url=new URL(route.request().url());
+        if(url.origin!==new URL(BASE).origin)return route.abort('blockedbyclient');
+        if(/\/assets\/gallery-.*\.svg$/.test(url.pathname))requested.push(url.pathname);
+        return route.continue();
+      });
+      const page=await context.newPage();
+      await page.goto(BASE+'/film-presentations.html',{waitUntil:'load'});
+      const previews=page.locator('.visual-ref-card img[data-preview-src]');
+      await expect(previews).toHaveCount(5);
+      const first=previews.first();
+      expect(await first.evaluate(img=>img.getBoundingClientRect().top>=innerHeight)).toBe(true);
+      expect(requested).toEqual([]);
+      expect(await previews.evaluateAll(imgs=>imgs.every(img=>!img.hasAttribute('src')))).toBe(true);
+      for(let i=0;i<5;i++){
+        const preview=previews.nth(i);
+        await preview.scrollIntoViewIfNeeded();
+        await expect.poll(()=>preview.evaluate(img=>img.complete&&img.naturalWidth>0),{timeout:15000}).toBe(true);
+        expect(await preview.getAttribute('src')).toBe(await preview.getAttribute('data-preview-src'));
+      }
+      expect(new Set(requested).size).toBe(5);
+      const button=page.locator('.visual-ref-open').first();
+      const original=await button.getAttribute('data-image');
+      await button.focus();
+      await page.keyboard.press('Enter');
+      const dialog=page.locator('#visual-ref-modal');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('img')).toHaveAttribute('src',original);
+      await expect.poll(()=>dialog.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(button).toBeFocused();
+    }finally{await context.close()}
+  });
+}
