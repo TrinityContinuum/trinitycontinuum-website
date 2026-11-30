@@ -63,7 +63,9 @@ const trinityModules={
   '3':['Vacuum distillation','Water purification through the integrated vacuum-distillation process.'],
   '4':['Water polishing and storage','Final water treatment, polishing, quality monitoring, and product-water handling.'],
   '5':['Control and auxiliary systems','Supporting controls, auxiliary equipment, system integration, and operating infrastructure. Final equipment allocation pending approved documentation.'],
-  '6':['Control and auxiliary systems','Supporting controls, auxiliary equipment, system integration, and operating infrastructure. Final equipment allocation pending approved documentation.']
+  '6':['Control and auxiliary systems','Supporting controls, auxiliary equipment, system integration, and operating infrastructure. Final equipment allocation pending approved documentation.'],
+  '7':['BFS trailer','Separate BFS extension within the current Texas development configuration. Functional interfaces and qualification remain subject to approved engineering.'],
+  '8':['Data-center trailer','Separate data-center extension within the current Texas development configuration. Computing, utility interfaces and qualification remain subject to approved engineering.']
 };
 document.addEventListener('DOMContentLoaded',()=>{
  const detail=document.getElementById('module-detail');
