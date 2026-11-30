@@ -265,3 +265,39 @@ test('visitors returning from Four Films can skip the original intro without re-
   await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
   await expect(page.locator('main#main')).toBeVisible();
 });
+
+
+test('planning explorer calculates, exports and invalidates the local brief', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const external=[];
+  await page.route('**/*',route=>{if(!route.request().url().startsWith(BASE+'/')){external.push(route.request().url());return route.abort();}return route.continue();});
+  await page.goto(BASE+'/planning-center.html',{waitUntil:'domcontentloaded'});
+  for(const [id,value] of Object.entries({hours:'8000',gal:'480000',kw:'500',heat:'250',rate:'0.1',waterRate:'2'}))await page.locator('#'+id).fill(value);
+  await page.locator('#generate').click();
+  for(const value of ['1 US gpm','4,000,000 kWh/year','2,000,000 kWh thermal/year','$400,960.00'])await expect(page.locator('#brief')).toContainText(value);
+  const pending=page.waitForEvent('download');await page.locator('#download').click();const download=await pending;
+  expect(download.suggestedFilename()).toBe('trinity-project-brief.txt');
+  const data=fs.readFileSync(await download.path(),'utf8');expect(data).toContain('400,960.00');
+  await page.locator('#kw').fill('501');await expect(page.locator('#download')).toBeDisabled();
+  await page.locator('#generate').click();await expect(page.locator('#brief')).toContainText('4,008,000 kWh/year');
+  await page.locator('#clear').click();await expect(page.locator('#brief')).toHaveText('No current brief.');
+  await expect(page.locator('#download')).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  expect(external).toEqual([]);
+});
+test('customer resources retain seven FAQs and accessible glossary filtering', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(BASE+'/customer-resources.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#faq details')).toHaveCount(7);
+  await expect(page.locator('#readiness li')).toHaveCount(7);
+  await expect(page.locator('#process li')).toHaveCount(5);
+  await expect(page.locator('#terms > div')).toHaveCount(12);
+  await page.getByLabel('Filter terms or definitions').fill('Vacuum');
+  await expect(page.locator('#terms > div:visible')).toHaveCount(1);
+  await expect(page.locator('#filter-status')).toHaveText('1 of 12 terms shown.');
+  await page.getByLabel('Filter terms or definitions').fill('unmatched query');
+  await expect(page.locator('#filter-status')).toHaveText('No matching terms.');
+  await page.getByLabel('Filter terms or definitions').fill('');
+  await expect(page.locator('#terms > div:visible')).toHaveCount(12);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+});
