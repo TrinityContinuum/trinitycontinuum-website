@@ -1,0 +1,24 @@
+TRINITY CONTINUUM | NONCONFIDENTIAL CAPABILITY OVERVIEW
+TC-WEB-CAP-001 | Review candidate | 2026-11-30
+Industrial water, power and thermal technology development
+
+SCOPE
+Trinity Continuum is developing integrated trailer-based utility infrastructure for site-specific evaluation. Potential applications include industrial water treatment, electrical and thermal integration, data-center utilities, municipal water and wastewater, resilience and precision manufacturing.
+
+CONFIGURATIONS
+Texas: eight-trailer development configuration, comprising the six-trailer utility core plus BFS and data-center extensions.
+Mumbai: separate two-53-foot-trailer compact engineering and CAD program. Its assumptions are not interchangeable with Texas.
+
+ENGAGEMENT
+Identify project location, operating hours, water source and quality requirements, volume, electrical peak and average load, thermal duty, site constraints, technical standards and procurement deadline. Discuss qualification, supplier evidence, manufacturing and installation scope through the established inquiry pathways.
+
+EVIDENCE AND LIMITS
+Public material is conceptual or planning information unless explicitly supported by qualified evidence. No installed performance, certified water grade, regulatory approval, delivery date, bid compliance or fabrication release is represented by this overview. Protected technical material is subject to existing access controls. No investment or commercial transaction is accepted through this file.
+
+OFFICIAL INFORMATION
+https://trinitycontinuum.com/about.html
+https://trinitycontinuum.com/industries.html
+https://trinitycontinuum.com/projects.html
+https://trinitycontinuum.com/research.html
+https://trinitycontinuum.com/contact.html
+https://trinitycontinuum.com/meetings.html

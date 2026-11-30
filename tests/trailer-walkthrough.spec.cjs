@@ -38,13 +38,13 @@ test('preserves all four original video players, the source eight-trailer overvi
 test('eight direct overview-image hotspots open the correct individual unit and return focus', async ({page}) => {
   const hotspots = page.locator('.trailer-overview-hotspot');
   await expect(hotspots).toHaveCount(8);
-  const target = page.getByRole('button',{name:'View 04: Secondary thermal integration trailer details'});
+  const target = page.getByRole('button',{name:'View 04: Secondary thermal integration topic details'});
   await target.click();
   const dialog = page.locator('#trailer-walkthrough-dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('#trailer-detail-title')).toContainText('Trailer 04 · Secondary thermal integration');
-  await dialog.getByRole('button',{name:'View next trailer'}).click();
-  await expect(dialog.locator('#trailer-detail-title')).toContainText('Trailer 05 · Vacuum distillation');
+  await expect(dialog.locator('#trailer-detail-title')).toContainText('Topic 04 · Secondary thermal integration');
+  await dialog.getByRole('button',{name:'View next topic'}).click();
+  await expect(dialog.locator('#trailer-detail-title')).toContainText('Topic 05 · Vacuum distillation');
   await dialog.getByRole('button',{name:/Close walkthrough/}).click();
   await expect(dialog).not.toBeVisible();
   await expect(target).toBeFocused();
@@ -56,14 +56,14 @@ test('opening trailer 01 shows real function, then Next and Previous preserve th
   const dialog = page.locator('#trailer-walkthrough-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveJSProperty('open',true);
-  await expect(dialog.locator('#trailer-detail-title')).toHaveText('Trailer 01 · Feedwater pretreatment');
+  await expect(dialog.locator('#trailer-detail-title')).toHaveText('Topic 01 · Feedwater pretreatment');
   await expect(dialog.locator('#trailer-detail-points li')).toHaveCount(3);
   await expect(dialog.locator('#trailer-detail-category')).toHaveText('Integrated utility core');
-  await dialog.getByRole('button',{name:'View next trailer'}).click();
-  await expect(dialog.locator('#trailer-detail-title')).toContainText('Trailer 02 · Primary heating');
-  await expect(dialog.locator('#trailer-detail-counter')).toHaveText('Trailer 2 of 8');
-  await dialog.getByRole('button',{name:'View previous trailer'}).click();
-  await expect(dialog.locator('#trailer-detail-title')).toContainText('Trailer 01 · Feedwater pretreatment');
+  await dialog.getByRole('button',{name:'View next topic'}).click();
+  await expect(dialog.locator('#trailer-detail-title')).toContainText('Topic 02 · Primary heating');
+  await expect(dialog.locator('#trailer-detail-counter')).toHaveText('Topic 2 of 8');
+  await dialog.getByRole('button',{name:'View previous topic'}).click();
+  await expect(dialog.locator('#trailer-detail-title')).toContainText('Topic 01 · Feedwater pretreatment');
   await dialog.getByRole('button',{name:/Close walkthrough/}).click();
   await expect(dialog).not.toBeVisible();
   await expect(open).toBeFocused();
@@ -86,11 +86,11 @@ test('each individual function is accessible by direct card, 07 BFS and 08 compu
 test('arrow keys navigate eight trailers, wrap around, and Escape returns focus to the opener', async ({page}) => {
   const opener=page.locator('#trailer-walkthrough-grid .trailer-walkthrough-card').nth(7);
   await opener.click();
-  await expect(page.locator('#trailer-detail-counter')).toHaveText('Trailer 8 of 8');
+  await expect(page.locator('#trailer-detail-counter')).toHaveText('Topic 8 of 8');
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#trailer-detail-counter')).toHaveText('Trailer 1 of 8');
+  await expect(page.locator('#trailer-detail-counter')).toHaveText('Topic 1 of 8');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#trailer-detail-counter')).toHaveText('Trailer 8 of 8');
+  await expect(page.locator('#trailer-detail-counter')).toHaveText('Topic 8 of 8');
   await page.keyboard.press('Escape');
   await expect(page.locator('#trailer-walkthrough-dialog')).not.toBeVisible();
   await expect(opener).toBeFocused();
@@ -108,8 +108,8 @@ test('mobile cards and expanded detail stay within the visible viewport', async 
   expect(rect.width).toBeLessThanOrEqual(390);
   expect(rect.height).toBeLessThanOrEqual(844);
   await expect(dialog.locator('#trailer-detail-image')).toBeVisible();
-  await expect(dialog.getByRole('button',{name:'View next trailer'})).toBeVisible();
-  await dialog.getByRole('button',{name:'View next trailer'}).click();
+  await expect(dialog.getByRole('button',{name:'View next topic'})).toBeVisible();
+  await dialog.getByRole('button',{name:'View next topic'}).click();
   await expect(dialog.locator('#trailer-detail-title')).toContainText('Data-center computing addition');
   await dialog.getByRole('button',{name:/Close walkthrough/}).click();
   await expect(opener).toBeFocused();
@@ -122,7 +122,7 @@ test('public email deep links open each matching individual trailer automaticall
     await page.goto(url, {waitUntil: 'domcontentloaded'});
     const dialog = page.locator('#trailer-walkthrough-dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('#trailer-detail-counter')).toHaveText('Trailer ' + n + ' of 8');
+    await expect(dialog.locator('#trailer-detail-counter')).toHaveText('Topic ' + n + ' of 8');
     await expect(dialog.locator('#trailer-detail-title')).toContainText(titles[n - 1]);
     await expect(dialog.locator('#trailer-detail-image')).toHaveAttribute('src','assets/trailer-walkthrough-'+number+'.svg');
     await page.keyboard.press('Escape');
