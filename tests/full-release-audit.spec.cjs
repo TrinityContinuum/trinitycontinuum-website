@@ -120,12 +120,24 @@ test('mobile supplementary-page navigation operates with keyboard and Escape', a
 // Stable presentation assertions prevent reintroducing superseded product claims.
 test('public Texas entry points distinguish the eight-trailer deployment from its six-trailer core', async ({page}) => {
   for (const path of ['index.html','full-site.html']) {
-    await page.goto(BASE+'/'+path,{waitUntil:'domcontentloaded'});
+    await page.goto(BASE+'/'+(path==='index.html'?'index.html?view=site':path),{waitUntil:'domcontentloaded'});
     await expect(page.locator('main')).toContainText('eight-trailer');
     await expect(page.locator('#platform')).toContainText('six-trailer utility core');
     await expect(page.locator('#platform')).toContainText('BFS');
     await expect(page.locator('#platform')).toContainText('data-center');
-    await expect(page.locator('#platform img')).toHaveAttribute('alt',/six modular trailers/i);
+    await expect(page.locator('#platform img')).toHaveAttribute('src',/eight-trailer-concept\.svg/);
+    await expect(page.locator('#platform img')).toHaveAttribute('alt',/six utility-core trailers plus BFS and data-center extensions/i);
+    const buttons=page.locator('#platform [data-module]');
+    await expect(buttons).toHaveCount(8);
+    for(let n=1;n<=8;n++){
+      const button=page.locator('#platform [data-module="'+n+'"]');
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#module-detail h3')).toContainText('Trailer '+String(n).padStart(2,'0'));
+      await expect(button).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('#platform [aria-pressed="true"]')).toHaveCount(1);
+    }
+    await expect(page.locator('#module-detail h3')).toContainText('Data-center');
   }
 });
 test('film presentation retains four distinct approved embedded destinations', async ({page}) => {
@@ -187,15 +199,21 @@ test('keyboard skip link focuses primary content on supporting and main routes',
 // Coordination gate with booking PR #43: public manual-request journey must be
 // truthful and navigable before independent automatic-booking activation.
 // No form is submitted and no external provider is contacted by this test.
-test('home to contact to meetings keeps manual request truthful and reachable', async ({page}) => {
+test('standard and manual meeting routes remain truthful and reachable', async ({page}) => {
   await page.goto(BASE+'/index.html?view=site',{waitUntil:'domcontentloaded'});
-  await page.getByRole('link',{name:'Request a meeting'}).click();
-  await expect(page).toHaveURL(/\/contact\.html$/);
-  await expect(page.locator('main')).toContainText('not an automatic booking');
-  await page.getByRole('link',{name:'Request an appointment'}).click();
+  await page.getByRole('link',{name:'Book a meeting',exact:true}).first().click();
   await expect(page).toHaveURL(/\/meetings\.html$/);
-  await expect(page.locator('main')).toContainText('confirm an available time');
-  await expect(page.locator('main')).toContainText('meeting');
+  await expect(page.getByRole('link',{name:'Book an available meeting',exact:true})).toHaveAttribute('href','https://calendar.app.google/dx5S2f4fAF84Mv5V8');
+  await expect(page.locator('main')).toContainText('1:30 PM through 4:00 PM Central');
+  await expect(page.locator('#custom-appointment')).toContainText('does not automatically book');
+  await page.goto(BASE+'/contact.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('main')).toContainText('do not reserve a calendar slot until Trinity confirms');
+  await page.getByRole('link',{name:'Request a custom appointment',exact:true}).first().click();
+  await expect(page).toHaveURL(/\/meetings\.html#custom-appointment$/);
+  await expect(page.locator('#custom-appointment')).toBeVisible();
+  await page.goto(BASE+'/about.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('main')).toContainText('Standard appointments are offered through Google Calendar');
+  await expect(page.locator('main')).not.toContainText('self-booking is not yet represented as active');
 });
 test('privacy notice distinguishes submitted meeting requests from local email forms', async ({page}) => {
   await page.goto(BASE+'/privacy.html',{waitUntil:'domcontentloaded'});
