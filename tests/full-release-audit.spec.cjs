@@ -301,3 +301,43 @@ test('customer resources retain seven FAQs and accessible glossary filtering', a
   await expect(page.locator('#terms > div:visible')).toHaveCount(12);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
 });
+
+
+// Institutional resilience: simulate unavailable services locally, never evade a
+// visitor's real security policy. Do not submit any request or open a mail client.
+test('restricted-network visitor can skip unavailable intro and read local engineering information', async ({page}) => {
+  const localOrigin = new URL(BASE).origin;
+  await page.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.origin !== localOrigin || u.pathname.endsWith('/trinity-intro-captioned.mp4')) return route.abort('blockedbyclient');
+    return route.continue();
+  });
+  await page.goto(BASE+'/index.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#trinity-intro-skip')).toBeVisible();
+  await page.locator('#trinity-intro-skip').click();
+  await expect(page).toHaveURL(/\/film-presentations\.html$/);
+  await expect(page.locator('#institutional-media-note')).toBeVisible();
+  await expect(page.locator('#four-visions')).toContainText('Engineered to Endure');
+  await page.locator('#institutional-media-note a[href="full-site.html"]').click();
+  await expect(page).toHaveURL(/\/full-site\.html$/);
+  await expect(page.locator('#platform [data-module]')).toHaveCount(8);
+  await expect(page.locator('main')).toBeVisible();
+});
+test('restricted-network visitor retains direct corporate email contact without external forms', async ({page}) => {
+  const localOrigin = new URL(BASE).origin;
+  const posts = [];
+  await page.route('**/*', route => {
+    const req = route.request();
+    if(req.method() === 'POST') posts.push(req.url());
+    if(new URL(req.url()).origin !== localOrigin || req.method() === 'POST') return route.abort('blockedbyclient');
+    return route.continue();
+  });
+  await page.goto(BASE+'/meetings.html',{waitUntil:'domcontentloaded'});
+  const fallback=page.locator('#institutional-contact-note');
+  await expect(fallback).toBeVisible();
+  await expect(fallback.getByRole('link',{name:'jack@trinitycontinuum.com',exact:true})).toHaveAttribute('href','mailto:jack@trinitycontinuum.com');
+  await expect(fallback).toContainText('not a confirmed reservation');
+  await expect(page.locator('#custom-appointment form')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Book an available meeting',exact:true})).toHaveAttribute('href','https://calendar.app.google/dx5S2f4fAF84Mv5V8');
+  expect(posts).toEqual([]);
+});
