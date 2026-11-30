@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('[data-module]').forEach(button=>button.addEventListener('click',()=>{
    const id=button.dataset.module;const item=trinityModules[id];if(!item||!detail)return;
    document.querySelectorAll('[data-module]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-   detail.replaceChildren();const h=document.createElement('h3');h.textContent=`Trailer ${id.padStart(2,'0')} · ${item[0]}`;const p=document.createElement('p');p.textContent=item[1];detail.append(h,p);
+   detail.replaceChildren();const h=document.createElement('h3');h.textContent=`Group ${id.padStart(2,'0')} · ${item[0]}`;const p=document.createElement('p');p.textContent=item[1];detail.append(h,p);
  }));
  const b=document.querySelector('[data-booking]');
  if(b&&!window.TRINITY_BOOKING_URL){b.hidden=true;}

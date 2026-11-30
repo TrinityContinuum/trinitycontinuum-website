@@ -133,7 +133,7 @@ test('public Texas entry points distinguish the eight-trailer deployment from it
       const button=page.locator('#platform [data-module="'+n+'"]');
       await button.focus();
       await page.keyboard.press('Enter');
-      await expect(page.locator('#module-detail h3')).toContainText('Trailer '+String(n).padStart(2,'0'));
+      await expect(page.locator('#module-detail h3')).toContainText('Group '+String(n).padStart(2,'0'));
       await expect(button).toHaveAttribute('aria-pressed','true');
       await expect(page.locator('#platform [aria-pressed="true"]')).toHaveCount(1);
     }
@@ -415,3 +415,17 @@ for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900}
     }finally{await context.close()}
   });
 }
+
+test('functional group IDs and film process topic IDs do not assert physical allocations', async ({page}) => {
+  for(const route of ['index.html?view=site','full-site.html']){
+    await page.goto(BASE+'/'+route,{waitUntil:'domcontentloaded'});
+    await expect(page.locator('#platform')).toContainText('not physical trailer assignments or the film topic sequence');
+    await expect(page.locator('#platform [data-module="1"]')).toHaveText('Group 01');
+    await expect(page.locator('#module-detail h3')).toContainText('Group 01 · Thermal systems');
+  }
+  await page.goto(BASE+'/film-presentations.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#eight-trailer-walkthrough')).toContainText('not physical trailer assignments or the homepage group numbers');
+  await page.locator('#trailer-walkthrough-grid .trailer-walkthrough-card').first().click();
+  await expect(page.locator('#trailer-detail-title')).toHaveText('Topic 01 · Feedwater pretreatment');
+  await expect(page.locator('#trailer-detail-counter')).toHaveText('Topic 1 of 8');
+});
