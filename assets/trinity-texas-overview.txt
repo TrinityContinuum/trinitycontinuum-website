@@ -1,0 +1,12 @@
+TRINITY CONTINUUM | TEXAS CONFIGURATION
+TC-WEB-TX-001 | Review candidate | 2026-11-30
+Eight-trailer development configuration
+
+Six integrated utility-core trailers plus BFS and data-center extensions. Utility-core functions include thermal systems, power and energy recovery, vacuum distillation, water polishing and storage, and control/auxiliary functions. The additional modules retain separate integration and qualification requirements.
+
+Published utility-core planning references: approximately 30 million US gallons/year at 8,000 operating hours; 1 MW electrical design class, not demonstrated or guaranteed output. These references are not established integrated eight-trailer performance. Water grade, source conditions, peak load, useful thermal conditions, balances, site requirements, supplier data and qualification need project-specific review.
+
+Conceptual functional scope only; no geometry, fabrication authority or installed performance is disclosed.
+https://trinitycontinuum.com/projects.html
+https://trinitycontinuum.com/engineering.html
+https://trinitycontinuum.com/research.html

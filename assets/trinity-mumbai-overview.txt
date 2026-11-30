@@ -1,0 +1,11 @@
+TRINITY CONTINUUM | MUMBAI COMPACT CONFIGURATION
+TC-WEB-MU-001 | Review candidate | 2026-11-30
+
+Separate compact engineering concept using two 53-foot trailers. Published design target: 10 US gallons per minute of qualified water; not independently certified output. Fabrication release remains on hold in the published project description.
+
+Native installation CAD, exact supplier data, connected assemblies, integrated mass and energy balances, water quality, safety and installed cost require further verification. This scope is not interchangeable with the Texas eight-trailer configuration or its six-trailer utility core.
+
+Conceptual public summary; no native CAD or proprietary geometry is included.
+https://trinitycontinuum.com/projects.html
+https://trinitycontinuum.com/engineering.html
+https://trinitycontinuum.com/india.html
