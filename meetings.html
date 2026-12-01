@@ -51,6 +51,7 @@ form.addEventListener('submit',async e=>{
  show('Submitting your request. Please do not press the button again.');
  // Register the request in the private D1 queue first. Reuse a stable id on retries.
  // Keep Web3Forms email notification as the second delivery, not a replacement.
+ try{
  const id=form.dataset.appointmentId||(form.dataset.appointmentId=crypto.randomUUID());
  const intake={
   id,name:String(data.get('name')||''),email:String(data.get('email')||''),
@@ -59,16 +60,21 @@ form.addEventListener('submit',async e=>{
   time2:String(data.get('time2')||''),timezone:String(data.get('timezone')||''),
   topic:'Meeting format: '+({'open_group':'Open Group Presentation','private_group':'Private Group','one_on_one':'One-on-One'}[String(data.get('meeting_format')||'')]||'Open Group Presentation')+'\n'+String(data.get('topic')||''),meeting_format:String(data.get('meeting_format')||''),turnstileToken:token
  };
- try{
   if(form.dataset.queueSaved!=='yes'){
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),16000);
    let queued;
    try{queued=await fetch('https://trinity-appointments.jackspurewater.workers.dev/api/intake',
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intake),signal:controller.signal})}
    finally{clearTimeout(timeout)}
-   const result=await queued.json().catch(()=>({error:'Queue unavailable'}));
-   if(!queued.ok||result.ok!==true){
-    show('The private appointment queue could not confirm your request: '+(result.error||'Please try later')+'. No confirmation email has been sent.');
+   const result=await queued.json().catch(()=>null);
+   if(!queued.ok||result?.ok!==true){
+    if(queued.status>=500||!result||queued.ok){
+     completed=true;submit.textContent='Request Status Uncertain';
+     show('The private queue could not confirm whether your request was saved. Reference: '+id+'. Contact Trinity before retrying. No notification was initiated by this page.');
+    }else{
+     show('The private appointment queue rejected your request: '+(result.error||'Please check your details and try again')+'. No notification was initiated by this page.');
+     if(window.turnstile)window.turnstile.reset();
+    }
     return;
    }
    form.dataset.queueSaved='yes';
@@ -108,8 +114,13 @@ form.addEventListener('submit',async e=>{
    completed=true;submit.textContent='Request Recorded';
    show('Your request is safely recorded in Trinity’s private queue, but email delivery is uncertain. Reference: '+form.dataset.appointmentId+'. Please contact Trinity if needed; do not resubmit.');
   }else{
-   show(err&&err.name==='AbortError'?'The request timed out; delivery is uncertain. Contact Trinity before retrying to avoid duplicates.':'Could not record the request. Please check your connection or email jack@trinitycontinuum.com.');
-   if(window.turnstile)window.turnstile.reset();
+   if(form.dataset.appointmentId){
+    completed=true;submit.textContent='Request Status Uncertain';
+    show('The queue could not confirm whether your request was saved. Reference: '+form.dataset.appointmentId+'. Contact jack@trinitycontinuum.com before retrying to avoid duplicates.');
+   }else{
+    show('Could not prepare the request. Please reload this page or email jack@trinitycontinuum.com.');
+    if(window.turnstile)window.turnstile.reset();
+   }
   }
  }finally{
   busy=false;
