@@ -115,3 +115,54 @@ jobs:
           fi
           echo "PASS: Public host serves homepage intro script, accessible intro MP4, film-presentations page with four players, clean Media page, and updated sitemap."
           echo "NOTE: Presence of embedded voice-configured videos does not prove their audible output; listening check remains separate."
+
+      - name: Verify four-utility portfolio on the actual public host
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, time, urllib.request
+          from pathlib import Path
+          host = "https://trinitycontinuum.com"
+          sha = os.environ["GITHUB_SHA"]
+          checks = {
+              "/": ("index.html", ["Four Essential Utilities.", "One umbrella. Multiple industries.", "Extraterrestrial", "Advanced Energy Products"]),
+              "/index.html": ("index.html", ["Four Essential Utilities.", "One umbrella. Multiple industries."]),
+              "/full-site.html": ("full-site.html", ["Four Essential Utilities.", "One umbrella. Multiple industries."]),
+              "/industries.html": ("industries.html", ["Four operating environments", "Aquatic", "Aerospace", "Extraterrestrial", "Nuclear energy"]),
+              "/technology.html": ("technology.html", ["Communications and connectivity", "Advanced Energy Products"]),
+              "/investors.html": ("investors.html", ["Multiple product lines, shared engineering capabilities"]),
+              "/investor-packages.html": ("investor-packages.html", ["Multiple product lines, shared engineering capabilities"]),
+              "/manufacturing.html": ("manufacturing.html", ["Shared manufacturing, application-specific integration"]),
+              "/energy.html": ("energy.html", ["Advanced Energy Products"]),
+              "/about.html": ("about.html", ["One foundation, four operating environments"]),
+              "/global.html": ("global.html", ["Global market development"]),
+          }
+          for route, (source, markers) in checks.items():
+              local = Path(source).read_text(encoding="utf-8")
+              assert all(m in local for m in markers), f"Source markers missing: {source}"
+          for attempt in range(3):
+              failures = []
+              for route, (source, markers) in checks.items():
+                  for suffix in ("", "?release=" + sha):
+                      try:
+                          req = urllib.request.Request(host + route + suffix, headers={"Cache-Control": "no-cache", "User-Agent": "Trinity-public-release-verification/1.0"})
+                          with urllib.request.urlopen(req, timeout=8) as res:
+                              data = res.read()
+                              body = data.decode("utf-8", errors="replace")
+                              missing = [m for m in markers if m not in body]
+                              stale = "Three Essential Utilities." in body if source in ("index.html", "full-site.html") else False
+                              if missing or stale:
+                                  failures.append(f"{route}{suffix}: missing={missing}, stale={stale}")
+                              else:
+                                  print(f"PASS {route}{suffix} HTTP {res.status} SHA256={hashlib.sha256(data).hexdigest()} cache={res.headers.get('CF-Cache-Status', 'unknown')}")
+                      except Exception as exc:
+                          failures.append(f"{route}{suffix}: {exc}")
+              if not failures:
+                  print("PASS: all eleven public routes serve the intended portfolio, both with and without a release query.")
+                  break
+              print("\n".join(failures))
+              if attempt == 2:
+                  raise SystemExit("Public portfolio verification failed; do not declare visitor-facing release complete.")
+              time.sleep(5)
+          PY
