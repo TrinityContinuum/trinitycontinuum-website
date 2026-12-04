@@ -1,6 +1,6 @@
 /* Trinity Continuum eight-trailer presentation walkthrough.
  * Public explanations describe functions, not controlled CAD dimensions or certified output.
- * Correspondence: Gold TR01–TR06 + independently developed BFS-01 and DC-01 additions.
+ * Topic IDs are presentation order only; no physical trailer allocation is asserted.
  */
 (() => {
   'use strict';
@@ -14,7 +14,7 @@
         'The pretreatment step supports downstream equipment and product-water quality objectives.',
         'Exact treatment selection, capacity, waste handling and interfaces depend on engineered requirements.'
       ],
-      status: 'Conceptual functional assignment. Source-water testing and final equipment selections remain project-specific.'
+      status: 'Conceptual process function. Source-water testing and final equipment selections remain project-specific.'
     },
     {
       number: '02', title: 'Primary heating and turbo stage',
@@ -130,7 +130,7 @@
       label.textContent = trailer.number + ' · ' + trailer.title;
       const hint = document.createElement('span');
       hint.className = 'trailer-walkthrough-hint';
-      hint.textContent = 'Open trailer details';
+      hint.textContent = 'Open topic details';
       button.append(art, small, label, hint);
       item.appendChild(button);
       grid.appendChild(item);
@@ -152,12 +152,12 @@
     function show(index) {
       current = (index + trailers.length) % trailers.length;
       const trailer = trailers[current];
-      title.textContent = 'Trailer ' + trailer.number + ' · ' + trailer.title;
+      title.textContent = 'Topic ' + trailer.number + ' · ' + trailer.title;
       category.textContent = trailer.category;
       summary.textContent = trailer.role;
       image.src = 'assets/trailer-walkthrough-' + trailer.number + '.svg';
-      image.alt = 'Expanded conceptual illustration of trailer ' + trailer.number + ': ' + trailer.title;
-      counter.textContent = 'Trailer ' + (current + 1) + ' of ' + trailers.length;
+      image.alt = 'Expanded conceptual illustration of topic ' + trailer.number + ': ' + trailer.title;
+      counter.textContent = 'Topic ' + (current + 1) + ' of ' + trailers.length;
       points.replaceChildren();
       for (const point of trailer.points) {
         const li = document.createElement('li');

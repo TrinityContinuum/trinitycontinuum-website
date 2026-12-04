@@ -120,12 +120,24 @@ test('mobile supplementary-page navigation operates with keyboard and Escape', a
 // Stable presentation assertions prevent reintroducing superseded product claims.
 test('public Texas entry points distinguish the eight-trailer deployment from its six-trailer core', async ({page}) => {
   for (const path of ['index.html','full-site.html']) {
-    await page.goto(BASE+'/'+path,{waitUntil:'domcontentloaded'});
+    await page.goto(BASE+'/'+(path==='index.html'?'index.html?view=site':path),{waitUntil:'domcontentloaded'});
     await expect(page.locator('main')).toContainText('eight-trailer');
     await expect(page.locator('#platform')).toContainText('six-trailer utility core');
     await expect(page.locator('#platform')).toContainText('BFS');
     await expect(page.locator('#platform')).toContainText('data-center');
-    await expect(page.locator('#platform img')).toHaveAttribute('alt',/six modular trailers/i);
+    await expect(page.locator('#platform img')).toHaveAttribute('src',/eight-trailer-concept\.svg/);
+    await expect(page.locator('#platform img')).toHaveAttribute('alt',/six utility-core trailers plus BFS and data-center extensions/i);
+    const buttons=page.locator('#platform [data-module]');
+    await expect(buttons).toHaveCount(8);
+    for(let n=1;n<=8;n++){
+      const button=page.locator('#platform [data-module="'+n+'"]');
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#module-detail h3')).toContainText('Group '+String(n).padStart(2,'0'));
+      await expect(button).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('#platform [aria-pressed="true"]')).toHaveCount(1);
+    }
+    await expect(page.locator('#module-detail h3')).toContainText('Data-center');
   }
 });
 test('film presentation retains four distinct approved embedded destinations', async ({page}) => {
@@ -187,15 +199,21 @@ test('keyboard skip link focuses primary content on supporting and main routes',
 // Coordination gate with booking PR #43: public manual-request journey must be
 // truthful and navigable before independent automatic-booking activation.
 // No form is submitted and no external provider is contacted by this test.
-test('home to contact to meetings keeps manual request truthful and reachable', async ({page}) => {
+test('standard and manual meeting routes remain truthful and reachable', async ({page}) => {
   await page.goto(BASE+'/index.html?view=site',{waitUntil:'domcontentloaded'});
-  await page.getByRole('link',{name:'Request a meeting'}).click();
-  await expect(page).toHaveURL(/\/contact\.html$/);
-  await expect(page.locator('main')).toContainText('not an automatic booking');
-  await page.getByRole('link',{name:'Request an appointment'}).click();
+  await page.getByRole('link',{name:'Book a meeting',exact:true}).first().click();
   await expect(page).toHaveURL(/\/meetings\.html$/);
-  await expect(page.locator('main')).toContainText('confirm an available time');
-  await expect(page.locator('main')).toContainText('meeting');
+  await expect(page.getByRole('link',{name:'Book an available meeting',exact:true})).toHaveAttribute('href','https://calendar.app.google/dx5S2f4fAF84Mv5V8');
+  await expect(page.locator('main')).toContainText('1:30 PM through 4:00 PM Central');
+  await expect(page.locator('#custom-appointment')).toContainText('does not automatically book');
+  await page.goto(BASE+'/contact.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('main')).toContainText('do not reserve a calendar slot until Trinity confirms');
+  await page.getByRole('link',{name:'Request a custom appointment',exact:true}).first().click();
+  await expect(page).toHaveURL(/\/meetings\.html#custom-appointment$/);
+  await expect(page.locator('#custom-appointment')).toBeVisible();
+  await page.goto(BASE+'/about.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('main')).toContainText('Standard appointments are offered through Google Calendar');
+  await expect(page.locator('main')).not.toContainText('self-booking is not yet represented as active');
 });
 test('privacy notice distinguishes submitted meeting requests from local email forms', async ({page}) => {
   await page.goto(BASE+'/privacy.html',{waitUntil:'domcontentloaded'});
@@ -246,4 +264,168 @@ test('visitors returning from Four Films can skip the original intro without re-
   await page.goto(BASE+'/index.html?view=site',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
   await expect(page.locator('main#main')).toBeVisible();
+});
+
+
+test('planning explorer calculates, exports and invalidates the local brief', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const external=[];
+  await page.route('**/*',route=>{if(!route.request().url().startsWith(BASE+'/')){external.push(route.request().url());return route.abort();}return route.continue();});
+  await page.goto(BASE+'/planning-center.html',{waitUntil:'domcontentloaded'});
+  for(const [id,value] of Object.entries({hours:'8000',gal:'480000',kw:'500',heat:'250',rate:'0.1',waterRate:'2'}))await page.locator('#'+id).fill(value);
+  await page.locator('#generate').click();
+  for(const value of ['1 US gpm','4,000,000 kWh/year','2,000,000 kWh thermal/year','$400,960.00'])await expect(page.locator('#brief')).toContainText(value);
+  const pending=page.waitForEvent('download');await page.locator('#download').click();const download=await pending;
+  expect(download.suggestedFilename()).toBe('trinity-project-brief.txt');
+  const data=fs.readFileSync(await download.path(),'utf8');expect(data).toContain('400,960.00');
+  await page.locator('#kw').fill('501');await expect(page.locator('#download')).toBeDisabled();
+  await page.locator('#generate').click();await expect(page.locator('#brief')).toContainText('4,008,000 kWh/year');
+  await page.locator('#clear').click();await expect(page.locator('#brief')).toHaveText('No current brief.');
+  await expect(page.locator('#download')).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  expect(external).toEqual([]);
+});
+test('customer resources retain seven FAQs and accessible glossary filtering', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(BASE+'/customer-resources.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#faq details')).toHaveCount(7);
+  await expect(page.locator('#readiness li')).toHaveCount(7);
+  await expect(page.locator('#process li')).toHaveCount(5);
+  await expect(page.locator('#terms > div')).toHaveCount(12);
+  await page.getByLabel('Filter terms or definitions').fill('Vacuum');
+  await expect(page.locator('#terms > div:visible')).toHaveCount(1);
+  await expect(page.locator('#filter-status')).toHaveText('1 of 12 terms shown.');
+  await page.getByLabel('Filter terms or definitions').fill('unmatched query');
+  await expect(page.locator('#filter-status')).toHaveText('No matching terms.');
+  await page.getByLabel('Filter terms or definitions').fill('');
+  await expect(page.locator('#terms > div:visible')).toHaveCount(12);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+});
+
+
+// Institutional resilience: simulate unavailable services locally, never evade a
+// visitor's real security policy. Do not submit any request or open a mail client.
+test('restricted-network visitor can skip unavailable intro and read local engineering information', async ({page}) => {
+  const localOrigin = new URL(BASE).origin;
+  await page.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.origin !== localOrigin || u.pathname.endsWith('/trinity-intro-captioned.mp4')) return route.abort('blockedbyclient');
+    return route.continue();
+  });
+  await page.goto(BASE+'/index.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#trinity-intro-skip')).toBeVisible();
+  await page.locator('#trinity-intro-skip').click();
+  await expect(page).toHaveURL(/\/film-presentations\.html$/);
+  await expect(page.locator('#institutional-media-note')).toBeVisible();
+  await expect(page.locator('#four-visions')).toContainText('Engineered to Endure');
+  await page.locator('#institutional-media-note a[href="full-site.html"]').click();
+  await expect(page).toHaveURL(/\/full-site\.html$/);
+  await expect(page.locator('#platform [data-module]')).toHaveCount(8);
+  await expect(page.locator('main')).toBeVisible();
+});
+test('restricted-network visitor retains direct corporate email contact without external forms', async ({page}) => {
+  const localOrigin = new URL(BASE).origin;
+  const posts = [];
+  await page.route('**/*', route => {
+    const req = route.request();
+    if(req.method() === 'POST') posts.push(req.url());
+    if(new URL(req.url()).origin !== localOrigin || req.method() === 'POST') return route.abort('blockedbyclient');
+    return route.continue();
+  });
+  await page.goto(BASE+'/meetings.html',{waitUntil:'domcontentloaded'});
+  const fallback=page.locator('#institutional-contact-note');
+  await expect(fallback).toBeVisible();
+  await expect(fallback.getByRole('link',{name:'jack@trinitycontinuum.com',exact:true})).toHaveAttribute('href','mailto:jack@trinitycontinuum.com');
+  await expect(fallback).toContainText('not a confirmed reservation');
+  await expect(page.locator('#custom-appointment form')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Book an available meeting',exact:true})).toHaveAttribute('href','https://calendar.app.google/dx5S2f4fAF84Mv5V8');
+  expect(posts).toEqual([]);
+});
+
+
+// Reproducible local laboratory baseline, not field Core Web Vitals or a
+// public-network speed claim. External services are blocked, not benchmarked.
+for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900},mobile:{width:390,height:844}})) {
+  test('local performance baseline '+device, async ({browser}) => {
+    const routes=['index.html?view=site','film-presentations.html','publications.html','planning-center.html','customer-resources.html'];
+    for(const route of routes){
+      const context=await browser.newContext({viewport,reducedMotion:'reduce',serviceWorkers:'block'});
+      try{
+        await context.route('**/*', req => new URL(req.request().url()).origin===new URL(BASE).origin ? req.continue() : req.abort('blockedbyclient'));
+        const page=await context.newPage();
+        const response=await page.goto(BASE+'/'+route,{waitUntil:'load'});
+        expect(response.status()).toBe(200);
+        await expect(page.locator('main')).toBeVisible();
+        const sample=await page.evaluate(()=>{
+          const n=performance.getEntriesByType('navigation')[0];
+          if(!n)throw Error('missing navigation entry');
+          const resources=performance.getEntriesByType('resource').filter(r=>new URL(r.name,location.href).origin===location.origin);
+          return {ttfbMs:n.responseStart-n.requestStart,domContentLoadedMs:n.domContentLoadedEventEnd-n.startTime,loadMs:n.loadEventEnd-n.startTime,localRequests:resources.length+1,transferBytes:n.transferSize+resources.reduce((s,r)=>s+r.transferSize,0),decodedBytes:n.decodedBodySize+resources.reduce((s,r)=>s+r.decodedBodySize,0)};
+        });
+        for(const value of Object.values(sample))expect(Number.isFinite(value)&&value>=0).toBe(true);
+        expect(sample.localRequests).toBeGreaterThan(0);
+        expect(sample.decodedBytes).toBeGreaterThan(0);
+        expect(sample.loadMs).toBeGreaterThan(0);
+        console.log('TRINITY_LOCAL_PERF '+JSON.stringify({device,route,...sample}));
+      }finally{await context.close();}
+    }
+  });
+}
+
+
+// R14: original gallery assets must not be fetched before the visitor reaches
+// the gallery. Scrolling and keyboard zoom must still load the exact originals.
+for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900},mobile:{width:390,height:844}})) {
+  test('gallery defers offscreen originals and retains enlargement '+device, async ({browser}) => {
+    const context=await browser.newContext({viewport,reducedMotion:'reduce',serviceWorkers:'block'});
+    try{
+      const requested=[];
+      await context.route('**/*', route => {
+        const url=new URL(route.request().url());
+        if(url.origin!==new URL(BASE).origin)return route.abort('blockedbyclient');
+        if(/\/assets\/gallery-.*\.svg$/.test(url.pathname))requested.push(url.pathname);
+        return route.continue();
+      });
+      const page=await context.newPage();
+      await page.goto(BASE+'/film-presentations.html',{waitUntil:'load'});
+      const previews=page.locator('.visual-ref-card img[data-preview-src]');
+      await expect(previews).toHaveCount(5);
+      const first=previews.first();
+      expect(await first.evaluate(img=>img.getBoundingClientRect().top>=innerHeight)).toBe(true);
+      expect(requested).toEqual([]);
+      expect(await previews.evaluateAll(imgs=>imgs.every(img=>!img.hasAttribute('src')))).toBe(true);
+      for(let i=0;i<5;i++){
+        const preview=previews.nth(i);
+        await preview.scrollIntoViewIfNeeded();
+        await expect.poll(()=>preview.evaluate(img=>img.complete&&img.naturalWidth>0),{timeout:15000}).toBe(true);
+        expect(await preview.getAttribute('src')).toBe(await preview.getAttribute('data-preview-src'));
+      }
+      expect(new Set(requested).size).toBe(5);
+      const button=page.locator('.visual-ref-open').first();
+      const original=await button.getAttribute('data-image');
+      await button.focus();
+      await page.keyboard.press('Enter');
+      const dialog=page.locator('#visual-ref-modal');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('img')).toHaveAttribute('src',original);
+      await expect.poll(()=>dialog.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(button).toBeFocused();
+    }finally{await context.close()}
+  });
+}
+
+test('functional group IDs and film process topic IDs do not assert physical allocations', async ({page}) => {
+  for(const route of ['index.html?view=site','full-site.html']){
+    await page.goto(BASE+'/'+route,{waitUntil:'domcontentloaded'});
+    await expect(page.locator('#platform')).toContainText('not physical trailer assignments or the film topic sequence');
+    await expect(page.locator('#platform [data-module="1"]')).toHaveText('Group 01');
+    await expect(page.locator('#module-detail h3')).toContainText('Group 01 · Thermal systems');
+  }
+  await page.goto(BASE+'/film-presentations.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#eight-trailer-walkthrough')).toContainText('not physical trailer assignments or the homepage group numbers');
+  await page.locator('#trailer-walkthrough-grid .trailer-walkthrough-card').first().click();
+  await expect(page.locator('#trailer-detail-title')).toHaveText('Topic 01 · Feedwater pretreatment');
+  await expect(page.locator('#trailer-detail-counter')).toHaveText('Topic 1 of 8');
 });
