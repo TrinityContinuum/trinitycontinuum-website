@@ -41,6 +41,8 @@ jobs:
           grep -Fq "window.location.assign('film-presentations.html')" assets/trinity-intro.js
           test "$(grep -o 'https://app.heygen.com/embeds/' film-presentations.html | wc -l)" -eq 4
           echo "PASS: original intro, transition script and four-film page exist in main."
+      - name: Sweep all root HTML pages for local links and structure
+        run: python3 scripts/public-portfolio-sweep.py
       - name: Inspect original introductory MP4 streams
         shell: bash
         run: |
@@ -137,6 +139,12 @@ jobs:
               "/energy.html": ("energy.html", ["Advanced Energy Products"]),
               "/about.html": ("about.html", ["One foundation, four operating environments"]),
               "/global.html": ("global.html", ["Global market development"]),
+              "/product-development.html": ("product-development.html", ["MINITRIN", "Aquatic four-utility platform", "Advanced Energy Products", "40-foot high-cube"]),
+              "/communications.html": ("communications.html", ["Fourth integrated utility", "Local resilience"]),
+              "/projects.html": ("projects.html", ["MINITRIN", "Additional product development"]),
+              "/engineering-packages.html": ("engineering-packages.html", ["Current commercial and MINITRIN manufacturing development"]),
+              "/publications.html": ("publications.html", ["Four utilities. One coordinated deployment strategy."]),
+              "/contact.html": ("contact.html", ["published Google Calendar booking route"]),
           }
           for route, (source, markers) in checks.items():
               local = Path(source).read_text(encoding="utf-8")
@@ -159,7 +167,7 @@ jobs:
                       except Exception as exc:
                           failures.append(f"{route}{suffix}: {exc}")
               if not failures:
-                  print("PASS: all eleven public routes serve the intended portfolio, both with and without a release query.")
+                  print("PASS: all seventeen public routes serve the intended portfolio, both with and without a release query.")
                   break
               print("\n".join(failures))
               if attempt == 2:
