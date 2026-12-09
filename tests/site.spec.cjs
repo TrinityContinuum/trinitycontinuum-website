@@ -86,3 +86,29 @@ test('Skip Intro follows presentation; full-site destination bypasses cinematic 
   await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
   await expect(page.locator('h1')).toHaveCount(1);
 });
+
+for (const [label, viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]) {
+  test('intro Back and Forward preserve homepage access on '+label, async ({page}) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto(base+'/index.html');
+    await page.getByRole('button',{name:/Skip Intro/i}).click();
+    await expect(page).toHaveURL(/film-presentations\.html$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/index\.html$/);
+    await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
+    await expect(page.locator('main h1')).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/film-presentations\.html$/);
+    await expect(page.locator('iframe[src*="app.heygen.com/embeds/"]')).toHaveCount(4);
+  });
+}
+test('internal return to index does not restart introduction', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto(base+'/publications.html');
+  await page.locator('a[href="index.html"]').first().click();
+  await expect(page).toHaveURL(/index\.html$/);
+  await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/publications\.html$/);
+});
