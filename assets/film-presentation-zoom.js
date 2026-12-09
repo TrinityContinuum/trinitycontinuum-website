@@ -1,16 +1,17 @@
 /* Trinity Continuum film presentation controls.
-   Enhances the four existing public HeyGen embeds in place; never replaces their
-   iframe URL, controls playback, or reads cross-origin video content. */
+   Enhances the four existing public HeyGen embeds in their permanent markup; never moves or replaces a loaded iframe, controls playback, or reads cross-origin video content. */
 (() => {
   'use strict';
 
   function initFilmPresentationZoom() {
-    const frames = [...document.querySelectorAll('#four-visions .brief-verified-embed > iframe')];
+    const frames = [...document.querySelectorAll('#four-visions .brief-verified-embed .film-presentation-viewport > iframe')];
     if (!frames.length) return;
     let activeViewer = null;
 
     frames.forEach((frame, index) => {
-      const parent = frame.parentElement;
+      const viewport = frame.parentElement;
+      const viewer = viewport.parentElement;
+      if (viewer.querySelector('.film-presentation-toolbar')) return;
       const title = frame.getAttribute('title') || 'Film ' + (index + 1);
       const original = {
         width: frame.style.width,
@@ -23,12 +24,8 @@
       let previousOverflow = '';
       let fullscreenRequested = false;
 
-      const viewer = document.createElement('div');
-      viewer.className = 'film-presentation-viewer';
       viewer.setAttribute('aria-label', title + ' presentation player');
 
-      const viewport = document.createElement('div');
-      viewport.className = 'film-presentation-viewport';
       viewport.tabIndex = 0;
       viewport.setAttribute('aria-label', title + '. When enlarged, scroll here to pan the zoomed film.');
 
@@ -60,9 +57,7 @@
       zoomGroup.append(minus, percent, plus, fit);
       toolbar.append(enter, zoomGroup, close);
 
-      parent.insertBefore(viewer, frame);
-      viewer.append(viewport, toolbar);
-      viewport.appendChild(frame);
+      viewer.append(toolbar);
 
       function isExpanded() {
         return viewer.classList.contains('film-presentation-expanded');

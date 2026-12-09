@@ -1,6 +1,7 @@
 // One-time and on-demand public embed media-track audit. No private tokens or videos are saved.
 const { chromium } = require('@playwright/test');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
 const ids = [
   ['Film 01','4a280414b961425d12074fc7e20830cc'],
   ['Film 02','8feca7a3ab6dab53e7c475de4444b169'],
@@ -44,6 +45,20 @@ function probeRemoteAudio(src) {
   const page=await browser.newPage({viewport:{width:1350,height:900}});
   let confirmed=0;
   try {
+    const source=fs.readFileSync('film-presentations.html');
+    const zoom=fs.readFileSync('assets/film-presentation-zoom.js');
+    const host='https://trinitycontinuum.com/';
+    let releaseReady=false;
+    for(let attempt=0;attempt<12;attempt++){
+      const options={headers:{'Cache-Control':'no-cache'},timeout:15000};
+      try{
+        const [a,b]=await Promise.all([page.request.get(host+'film-presentations.html?release='+process.env.GITHUB_SHA,options),page.request.get(host+'assets/film-presentation-zoom.js?release='+process.env.GITHUB_SHA,options)]);
+        if(a.ok()&&b.ok()&&(await a.body()).equals(source)&&(await b.body()).equals(zoom)){releaseReady=true;break;}
+      }catch(e){console.log('Release read attempt',attempt+1,String(e.message||e));}
+      if(attempt<11)await page.waitForTimeout(5000);
+    }
+    if(!releaseReady)throw Error('The exact approved film page and zoom script are not live; playback result would be stale.');
+    console.log('Approved film page and zoom script match live release bytes.');
     const response=await page.goto('https://trinitycontinuum.com/film-presentations.html',
       {waitUntil:'domcontentloaded',timeout:45000});
     console.log('Production page HTTP:',response?.status());
@@ -56,9 +71,9 @@ function probeRemoteAudio(src) {
         const handle=await locator.elementHandle();
         frame=await handle.contentFrame();
         if(frame) {
-          try{details=await frame.evaluate(()=>({n:document.querySelectorAll('video').length,ready:document.readyState,title:document.title}));}
+          try{details=await frame.evaluate(()=>{const v=document.querySelector('video');return {n:v?1:0,ready:document.readyState,mediaReady:v?.readyState||0,src:v?.currentSrc||'',title:document.title};});}
           catch(e){}
-          if(details?.n) break;
+          if(details?.n && details.mediaReady>=2 && details.src) break;
         }
         await page.waitForTimeout(1200);
       }
@@ -67,7 +82,12 @@ function probeRemoteAudio(src) {
           !!frame,details?.title||'');
         continue;
       }
-      let media=null;try{media=await videoDetails(frame)}catch(e){console.log(name,'UNVERIFIED: media inspection failed:',e.message);continue;}
+      let media=null;try{media=await videoDetails(frame);if(media.after-media.before<=0.25 && /interrupted by a new load request/i.test(media.playError||'')){
+        console.log(name,'Initial play was interrupted by a reload; one bounded retry after player settles.');
+        await page.waitForTimeout(1500);
+        const handle=await locator.elementHandle();frame=await handle.contentFrame();
+        media=await videoDetails(frame);
+      }}catch(e){console.log(name,'UNVERIFIED: media inspection failed:',e.message);continue;}
       const probe=probeRemoteAudio(media.src);
       const trackPresent=Number(media.audioTracks)>0 || probe.audioStreams>0;
       const advances=media.after-media.before>0.25 && media.width>0 && media.height>0;
