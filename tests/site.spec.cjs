@@ -219,3 +219,24 @@ test('media catalog search, pagination and exact-title controlled access route',
   await expect(page.locator('#media-count')).toHaveText('0 matching source entries');
   await expect(page.locator('#media-next')).toBeDisabled();
 });
+
+test('two public film contact sheets open exact recovered JPEG originals from page and catalog',async({page,request})=>{
+  const {createHash}=require('node:crypto');
+  const items=[
+    ['01','23531632f119d9dd41b7ca386cd7104139262c4786e233a060604bcd0b3a70f7'],
+    ['02','f60608333f9f7469793576efd64ffc7c85ddd99f505ea31001ba7b8eacc7ef7c']
+  ];
+  await page.goto(base+'/media.html');
+  for(const [n,hash] of items){
+    const filename='TRINITY_FILMS_CONTACT_SHEET_'+n+'_OF_04.jpg';
+    const path='assets/'+filename;
+    const link=page.getByRole('link',{name:'Contact sheet '+Number(n),exact:true});
+    await expect(link).toHaveAttribute('href',path);
+    const response=await request.get(base+'/'+path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('image/jpeg');
+    expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(hash);
+    await page.locator('#media-search').fill(filename);
+    await expect(page.locator('#media-results').getByRole('link',{name:'Open public original'})).toHaveAttribute('href',path);
+  }
+});
