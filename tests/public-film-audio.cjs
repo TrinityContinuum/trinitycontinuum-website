@@ -17,13 +17,15 @@ async function videoDetails(frame) {
     try {
       await Promise.race([v.play(), new Promise((_,reject) => setTimeout(() => reject(Error('play timeout')), 8000))]);
     } catch (e) {playError=String(e.message || e);}
-    await new Promise(resolve => setTimeout(resolve, 800));
+    const before=v.currentTime;
+    await new Promise(resolve => setTimeout(resolve, 2500));
+    const after=v.currentTime;
     let audioTracks=null;
     try {
       if(typeof v.captureStream==='function') audioTracks=v.captureStream().getAudioTracks().length;
     } catch(e) {}
     return {found:true, src:v.currentSrc||v.src||'', readyState:v.readyState, paused:v.paused,
-      muted:v.muted, volume:v.volume, audioTracks, playError};
+      muted:v.muted, volume:v.volume, audioTracks, playError, before, after, duration:v.duration, width:v.videoWidth, height:v.videoHeight};
   });
 }
 function probeRemoteAudio(src) {
@@ -68,11 +70,13 @@ function probeRemoteAudio(src) {
       let media=null;try{media=await videoDetails(frame)}catch(e){console.log(name,'UNVERIFIED: media inspection failed:',e.message);continue;}
       const probe=probeRemoteAudio(media.src);
       const trackPresent=Number(media.audioTracks)>0 || probe.audioStreams>0;
+      const advances=media.after-media.before>0.25 && media.width>0 && media.height>0;
+      const accepted=trackPresent && advances;
       console.log(name,JSON.stringify({videoPresent:media.found,readyState:media.readyState,muted:media.muted,
-        audioCaptureTracks:media.audioTracks,remoteProbe:probe,playError:media.playError,pass:trackPresent}));
-      if(trackPresent)confirmed++;
+        audioCaptureTracks:media.audioTracks,remoteProbe:probe,playError:media.playError,playbackSeconds:media.after-media.before,duration:media.duration,width:media.width,height:media.height,pass:accepted}));
+      if(accepted)confirmed++;
     }
   } finally { await browser.close(); }
-  console.log('Audio-stream evidence:',confirmed+'/'+ids.length+' embeds; stream presence does not verify intelligible speech or full duration.');
+  console.log('Playback advancement and audio-stream evidence:',confirmed+'/'+ids.length+' embeds; stream presence does not verify intelligible speech or full duration.');
   if(confirmed!==ids.length)process.exitCode=1;
 })().catch(e=>{console.error('Audio verification failed:',e.message);process.exitCode=1});
