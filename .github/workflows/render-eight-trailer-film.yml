@@ -1,9 +1,6 @@
 name: Render eight-trailer public film
 on:
-  push:
-    branches: [fix/eight-trailer-public-storyboard-dec09]
-    paths:
-      - .github/workflows/render-eight-trailer-film.yml
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -19,11 +16,7 @@ jobs:
       - name: Preserve approved voice and render
         run: |
           set -euo pipefail
-          if [ ! -f assets/trinity-eight-trailers-narration.flac ]; then
-            curl -fLsS --retry 2 --max-time 90 'https://resource2.heygen.ai/text_to_speech/42d6b42853144c8583c7626fea87f0c7/b5c5b28db1ea408abc7d851202983bdb/id=4ca7a855876e400a81361bb55d0a93a1.wav' -o /tmp/trinity-narration.wav
-            echo '44804092a408833c55768d0ab1f5eb3469f72ddb207b8ee933eb3965bd4b15c6  /tmp/trinity-narration.wav' | sha256sum -c -
-            ffmpeg -v error -y -i /tmp/trinity-narration.wav -c:a flac assets/trinity-eight-trailers-narration.flac
-          fi
+          test -s assets/trinity-eight-trailers-narration.flac
           /usr/bin/python3 scripts/render-eight-trailer-film.py
           ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height -of json assets/trinity-eight-trailers.mp4
           ffmpeg -v error -i assets/trinity-eight-trailers.mp4 -f null -
@@ -32,5 +25,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/trinity-eight-trailers.mp4 assets/trinity-eight-trailers.vtt assets/trinity-eight-trailers-poster.png assets/trinity-eight-trailers-narration.flac
+          git diff --cached --quiet && exit 0
           git commit -m "Render film with approved natural Roderic narration"
           git push origin HEAD:fix/eight-trailer-public-storyboard-dec09
