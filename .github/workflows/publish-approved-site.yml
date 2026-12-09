@@ -38,10 +38,15 @@ jobs:
           test -s film-presentations.html
           test -s CNAME
           grep -Fq 'trinitycontinuum.com' CNAME
-          grep -Fq 'src="assets/trinity-intro.js"' index.html
+          grep -Eq 'src="assets/trinity-intro\.js(\?[^"]*)?"' index.html
           grep -Fq "window.location.assign('film-presentations.html')" assets/trinity-intro.js
           test "$(grep -o '<iframe src="https://app.heygen.com/embeds/' film-presentations.html | wc -l)" -eq 4
-          echo "PASS: original intro, transition script and four-film page exist in main."
+          test -s assets/trinity-eight-trailers.mp4
+          test -s assets/trinity-eight-trailers.vtt
+          test -s assets/trinity-eight-trailers-poster.png
+          grep -Fq 'id="eight-trailer-film"' film-presentations.html
+          grep -Fq 'src="assets/trinity-eight-trailers.mp4"' film-presentations.html
+          echo "PASS: original intro, four preserved film embeds and current native eight-trailer video exist in main."
       - name: Sweep all root HTML pages for local links and structure
         run: python3 scripts/public-portfolio-sweep.py
       - name: Inspect original introductory MP4 streams
@@ -96,7 +101,7 @@ jobs:
                  --header 'Cache-Control: no-cache' \
                  "https://trinitycontinuum.com/sitemap.xml?release=${GITHUB_SHA}" \
                  --output /tmp/trinity-sitemap.xml \
-              && grep -Fq 'src="assets/trinity-intro.js"' /tmp/trinity-home.html \
+              && grep -Eq 'src="assets/trinity-intro\.js(\?[^"]*)?"' /tmp/trinity-home.html \
               && cmp -s assets/trinity-intro.js /tmp/trinity-intro.js \
               && grep -Fq "window.location.assign('film-presentations.html')" /tmp/trinity-intro.js \
               && grep -Fq 'film-presentations.html' /tmp/trinity-home.html \
@@ -105,6 +110,8 @@ jobs:
               && ! grep -Fq 'Open individual chapter video sources (24)' /tmp/trinity-media.html \
               && grep -Fq '<title>Narrated Engineering Films: Water, Power & Thermal | Trinity Continuum</title>' /tmp/trinity-films.html \
               && test "$(grep -o '<iframe src="https://app.heygen.com/embeds/' /tmp/trinity-films.html | wc -l)" -eq 4 \
+              && grep -Fq 'id="eight-trailer-film"' /tmp/trinity-films.html \
+              && grep -Fq 'src="assets/trinity-eight-trailers.mp4"' /tmp/trinity-films.html \
               && grep -Fq '<lastmod>2026-11-22</lastmod>' /tmp/trinity-sitemap.xml; then
               passed=1
               break
