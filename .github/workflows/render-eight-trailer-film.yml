@@ -18,7 +18,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg espeak python3-pil python3-cairosvg fonts-dejavu-core
       - name: Render from current public source assets
         run: |
-          python3 scripts/render-eight-trailer-film.py
+          /usr/bin/python3 scripts/render-eight-trailer-film.py
           ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height -of json assets/trinity-eight-trailers.mp4
           ffmpeg -v error -i assets/trinity-eight-trailers.mp4 -f null -
       - name: Preserve and publish only to review branch
