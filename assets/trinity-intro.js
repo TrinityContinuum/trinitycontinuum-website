@@ -1,4 +1,4 @@
-/* Trinity Continuum cinematic homepage introduction, REV C */
+/* Trinity Continuum cinematic homepage introduction, REV D */
 (() => {
   'use strict';
 
@@ -36,6 +36,7 @@
         src="assets/trinity-intro-captioned.mp4"
       ></video>
 
+      <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six utility-core trailers + BFS + data center. Original concept film may depict the earlier utility core.</div>
       <div class="trinity-intro-actions">
         <button id="trinity-intro-sound" type="button" hidden>
           Restart with Sound
@@ -76,6 +77,24 @@
         background: #000;
       }
 
+      .trinity-intro-context {
+        position: absolute;
+        z-index: 2;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: 12px;
+        right: 12px;
+        margin: 0 auto;
+        max-width: 650px;
+        padding: 8px 12px;
+        border: 1px solid #d9b977;
+        border-radius: 8px;
+        background: #07111ef2;
+        color: #fff;
+        text-align: center;
+        font: 500 clamp(12px, 2vw, 16px) system-ui, sans-serif;
+        pointer-events: none;
+      }
+      .trinity-intro-context strong { color: #f2d69b; }
       .trinity-intro-actions {
         position: absolute;
         z-index: 2;
