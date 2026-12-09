@@ -8,6 +8,16 @@
     if (new URLSearchParams(window.location.search).get('view') === 'site') return;
     if (document.getElementById('trinity-film-intro')) return;
 
+    // Do not restart the intro when the visitor navigates Back/Forward or returns from a Trinity page.
+    const navigation = performance.getEntriesByType?.('navigation')?.[0];
+    if (navigation?.type === 'back_forward') return;
+    try {
+      if (document.referrer && new URL(document.referrer).origin === window.location.origin) return;
+    } catch (_) { /* Invalid referrer: continue with the normal introductory flow. */ }
+    try {
+      if (sessionStorage.getItem('trinity_intro_completed_v1') === '1') return;
+    } catch (_) { /* Storage disabled: navigation-type guard still applies. */ }
+
     // Respect reduced-motion preferences: the website remains immediately usable.
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -114,6 +124,7 @@
     const close = () => {
       if (closed) return;
       closed = true;
+      try { sessionStorage.setItem('trinity_intro_completed_v1', '1'); } catch (_) {}
       video.pause();
 
       if (document.fullscreenElement === root) {
