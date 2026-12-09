@@ -38,13 +38,20 @@ def frame(a,i):
 def run(c):s.run(c,check=True,stdout=s.DEVNULL,stderr=s.DEVNULL)
 def ts(t):
  x=round(t*1000);return f'{x//3600000:02}:{x//60000%60:02}:{x//1000%60:02}.{x%1000:03}'
+# Approved Roderic narration, captured once on the free plan.
+# Scene boundaries are at the measured pauses between the five script paragraphs.
+# Keep the entire continuous speech master; never synthesize a fallback voice.
+A=O/'trinity-eight-trailers-narration.flac'
+if not A.is_file(): raise SystemExit('Approved narration master is required')
+cuts=[0,13.425,26.273,44.192,58.163,83.123492]
 with tempfile.TemporaryDirectory() as tmp:
- p=pathlib.Path(tmp);parts=[];vtt=['WEBVTT',''];elapsed=0
+ p=pathlib.Path(tmp);parts=[];vtt=['WEBVTT','']
  for i,a in enumerate(S):
-  png=p/f'{i}.png';wav=p/f'{i}.wav';mp4=p/f'{i}.mp4';im=frame(a,i);im.save(png)
+  png=p/f'{i}.png';mp4=p/f'{i}.mp4';im=frame(a,i);im.save(png)
   if i==0:im.save(O/'trinity-eight-trailers-poster.png')
-  run(['espeak','-v','en-us','-s','150','-p','46','-w',str(wav),a[2].replace('’',"'")])
-  with wave.open(str(wav)) as f:dur=f.getnframes()/f.getframerate()+0.7
-  run(['ffmpeg','-y','-loop','1','-framerate','24','-i',str(png),'-i',str(wav),'-t',f'{dur:.3f}','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-vf',f'fade=t=in:st=0:d=0.15,fade=t=out:st={dur-.2:.3f}:d=0.2','-af','apad=pad_dur=1','-c:a','aac','-ar','48000','-b:a','96k','-threads','2',str(mp4)])
-  parts.append(mp4);vtt.extend([f'{ts(elapsed)} --> {ts(elapsed+dur)}',a[2],'']);elapsed+=dur
- (p/'list').write_text(''.join(f"file '{x}'\n" for x in parts));run(['ffmpeg','-y','-f','concat','-safe','0','-i',str(p/'list'),'-c','copy','-movflags','+faststart',str(O/'trinity-eight-trailers.mp4')]);(O/'trinity-eight-trailers.vtt').write_text('\n'.join(vtt));print(elapsed)
+  start=round(cuts[i]*24);end=round(cuts[i+1]*24);frames=end-start;dur=frames/24
+  run(['ffmpeg','-y','-loop','1','-framerate','24','-i',str(png),'-frames:v',str(frames),'-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-vf',f'fade=t=in:st=0:d=0.15,fade=t=out:st={dur-.2:.3f}:d=0.2','-an','-threads','2',str(mp4)])
+  parts.append(mp4);vtt.extend([f'{ts(cuts[i])} --> {ts(cuts[i+1])}',a[2],''])
+ (p/'list').write_text(''.join(f"file '{x}'\n" for x in parts))
+ run(['ffmpeg','-y','-f','concat','-safe','0','-i',str(p/'list'),'-i',str(A),'-map','0:v:0','-map','1:a:0','-c:v','copy','-af','volume=-2dB','-c:a','aac','-b:a','160k','-ar','48000','-movflags','+faststart','-shortest',str(O/'trinity-eight-trailers.mp4')])
+ (O/'trinity-eight-trailers.vtt').write_text('\n'.join(vtt));print('Approved Roderic narration:',cuts[-1],'seconds')
