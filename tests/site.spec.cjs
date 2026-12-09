@@ -294,3 +294,22 @@ test('current eight-trailer film uses same-origin browser playback with captions
   await expect.poll(()=>player.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(0.1);
   await player.evaluate(v=>v.pause());
 });
+
+
+test('Vision 01 leads with the current narrated eight-trailer introduction',async({page,request})=>{
+  const media=await request.get(base+'/assets/trinity-vision01-current.mp4');
+  expect(media.status()).toBe(200);
+  expect(media.headers()['content-type']).toContain('video/mp4');
+  expect((await media.body()).length).toBeGreaterThan(100000);
+  const captions=await request.get(base+'/assets/trinity-vision01-current.vtt');
+  expect(captions.status()).toBe(200);
+  expect(await captions.text()).toContain('current Texas development configuration');
+  await page.goto(base+'/film-presentations.html',{waitUntil:'domcontentloaded'});
+  const player=page.locator('#vision01-current-film');
+  await expect(player).toBeVisible();
+  await expect(player.locator('source')).toHaveAttribute('src','assets/trinity-vision01-current.mp4');
+  await expect(page.locator('#film-01')).toContainText('Historical engineering film: Engineered to Endure');
+  await player.evaluate(v=>{v.muted=true;v.play().catch(()=>{});});
+  await expect.poll(()=>player.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(0.1);
+  await player.evaluate(v=>v.pause());
+});
