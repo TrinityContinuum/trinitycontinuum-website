@@ -12,6 +12,7 @@ on:
       - 'assets/**'
       - 'CNAME'
       - 'sitemap.xml'
+      - 'scripts/live-release-acceptance.py'
       - '.github/workflows/publish-approved-site.yml'
 
 permissions:
@@ -61,7 +62,7 @@ jobs:
   verify-live:
     needs: release-source
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     permissions:
       contents: read
     steps:
@@ -174,3 +175,6 @@ jobs:
                   raise SystemExit("Public portfolio verification failed; do not declare visitor-facing release complete.")
               time.sleep(5)
           PY
+
+      - name: Verify exact public release bytes across root pages and linked assets
+        run: python3 scripts/live-release-acceptance.py
