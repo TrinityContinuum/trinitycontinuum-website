@@ -145,7 +145,8 @@ test('film presentation retains four distinct approved embedded destinations', a
   const urls=await page.locator('iframe[src*="app.heygen.com/embeds/"]').evaluateAll(els=>els.map(el=>el.getAttribute('src')));
   expect(urls).toHaveLength(4);
   expect(new Set(urls).size).toBe(4);
-  await expect(page.locator('#film-02')).toContainText('Historical film title retained');
+  await expect(page.locator('#film-02')).toContainText('Historical utility-core film: Six Trailers. One Continuum.');
+  await expect(page.locator('#film-02 h2')).toHaveText('Eight Trailers. One Continuum.');
 });
 test('superseded four-trailer technical media is clearly identified as historical', async ({page}) => {
   await page.goto(BASE+'/media.html',{waitUntil:'domcontentloaded'});
@@ -348,7 +349,7 @@ for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900}
       await context.route('**/*', route => {
         const url=new URL(route.request().url());
         if(url.origin!==new URL(BASE).origin)return route.abort('blockedbyclient');
-        if(/\/assets\/gallery-.*\.svg$/.test(url.pathname))requested.push(url.pathname);
+        if(/\/assets\/(?:gallery-.*|texas-eight-trailer-overview)\.svg$/.test(url.pathname))requested.push(url.pathname);
         return route.continue();
       });
       const page=await context.newPage();
