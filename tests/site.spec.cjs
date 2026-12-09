@@ -113,13 +113,13 @@ test('internal return to index does not restart introduction', async ({page}) =>
   await expect(page).toHaveURL(/publications\.html$/);
 });
 
-test('all five original presentation artwork links resolve without sign-in', async ({page,request}) => {
+test('all five presentation artwork links resolve without sign-in', async ({page,request}) => {
   await page.goto(base+'/film-presentations.html');
   const originals=page.getByRole('link',{name:'Open original image',exact:true});
   await expect(originals).toHaveCount(5);
   for(const link of await originals.all()){
     const href=await link.getAttribute('href');
-    expect(href).toMatch(/^assets\/gallery-[a-z-]+\.svg$/);
+    expect(href).toMatch(/^assets\/(?:gallery-[a-z-]+|texas-eight-trailer-overview)\.svg$/);
     const response=await request.get(new URL(href,base+'/').href);
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('image/svg+xml');
@@ -132,7 +132,7 @@ test('presentation illustration opens and closes via keyboard and close button',
   const dialog=page.locator('#visual-ref-modal');
   await card.click();
   await expect(dialog).toBeVisible();
-  await expect(page.locator('#visual-ref-modal-image')).toHaveAttribute('src','assets/gallery-six-trailer-storyboard.svg');
+  await expect(page.locator('#visual-ref-modal-image')).toHaveAttribute('src','assets/texas-eight-trailer-overview.svg');
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await card.click();
