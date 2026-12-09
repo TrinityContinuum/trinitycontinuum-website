@@ -139,3 +139,83 @@ test('presentation illustration opens and closes via keyboard and close button',
   await page.locator('#visual-ref-modal-close').click();
   await expect(dialog).not.toBeVisible();
 });
+
+
+test('all sitemap and reachable local page links, fragments and assets resolve',async({page,request})=>{
+  test.setTimeout(180000);
+  const sitemap=await request.get(base+'/sitemap.xml');
+  expect(sitemap.status()).toBe(200);
+  const roots=[...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>new URL(m[1]).pathname);
+  expect(roots.length).toBeGreaterThanOrEqual(35);
+  const queue=[...new Set(roots)], pages=new Map(), assets=new Set(), edges=[], external=new Set(), failures=[];
+  while(queue.length){
+    const path=queue.shift();
+    if(pages.has(path))continue;
+    const res=await request.get(base+path,{timeout:20000});
+    if(res.status()!==200){failures.push(path+' HTTP '+res.status());pages.set(path,null);continue;}
+    const info=await page.evaluate(html=>{
+      const d=new DOMParser().parseFromString(html,'text/html');
+      const targets=[...d.querySelectorAll('[href],[src],[poster]')].flatMap(el=>['href','src','poster'].map(a=>el.getAttribute(a)).filter(Boolean));
+      return {targets,ids:[...d.querySelectorAll('[id],a[name]')].flatMap(el=>[el.id,el.getAttribute('name')]).filter(Boolean)};
+    },await res.text());
+    pages.set(path,info);
+    for(const raw of info.targets){
+      if(/^(mailto:|tel:|data:|javascript:|blob:)/i.test(raw))continue;
+      let u;try{u=new URL(raw,base+path)}catch{failures.push(path+' malformed URL '+raw);continue}
+      if(![new URL(base).origin,'https://trinitycontinuum.com'].includes(u.origin)){external.add(u.href);continue}
+      const p=u.pathname;
+      if(p.endsWith('.html')||p.endsWith('/')){
+        if(!pages.has(p)&&!queue.includes(p))queue.push(p);
+        if(u.hash)edges.push([path,p,u.hash.slice(1)]);
+      }else{assets.add(p);}
+    }
+    if(pages.size>200)throw Error('Unexpectedly large local page graph');
+  }
+  for(const [from,to,frag] of edges){
+    const dest=pages.get(to);
+    let decoded;try{decoded=decodeURIComponent(frag)}catch{decoded=frag}
+    if(dest&&!dest.ids.includes(decoded)&&!decoded.startsWith(':~:text='))failures.push(from+' -> '+to+'#'+decoded+' missing anchor');
+  }
+  const assetPaths=[...assets];
+  for(let i=0;i<assetPaths.length;i+=8){
+    await Promise.all(assetPaths.slice(i,i+8).map(async path=>{
+      let res=await request.head(base+path,{timeout:20000});
+      if([405,501].includes(res.status()))res=await request.get(base+path,{headers:{Range:'bytes=0-1023'},timeout:20000});
+      if(![200,206].includes(res.status()))failures.push(path+' HTTP '+res.status());
+      if(res.headers()['content-length']==='0')failures.push(path+' empty asset');
+    }));
+  }
+  console.log('SITE GRAPH: '+pages.size+' local pages; '+assets.size+' asset paths; '+edges.length+' anchor edges; '+external.size+' external destinations inventoried (external access audited separately)');
+  expect(failures).toEqual([]);
+});
+
+test('media catalog search, pagination and exact-title controlled access route',async({page,request})=>{
+  await page.goto(base+'/media.html');
+  await expect(page.locator('#media-count')).toHaveText(/984 matching source entries/);
+  await expect(page.locator('#media-results article')).toHaveCount(24);
+  await page.locator('#media-next').click();
+  await expect(page.locator('#media-page')).toHaveText(/Page 2 of/);
+  await page.locator('#media-previous').click();
+  await expect(page.locator('#media-page')).toHaveText(/Page 1 of/);
+  await page.locator('#media-source').selectOption('Library');
+  await expect(page.locator('#media-count')).toHaveText(/947 matching source entries/);
+  const first=page.locator('#media-results article').first();
+  const link=first.getByRole('link',{name:'Request original access'});
+  await expect(link).toHaveAttribute('href',/^gold-request\.html\?package=library&source=/);
+  const href=await link.getAttribute('href');
+  const exact=new URL(href,base+'/').searchParams.get('source');
+  await link.click();
+  await expect(page.locator('#package')).toHaveValue('Golden Library');
+  await expect(page.locator('#reviewer-purpose')).toHaveValue('Requested source: '+exact+'\n\nProfessional purpose: ');
+  await page.goBack();
+  await page.locator('#media-source').selectOption('');
+  await page.locator('#media-search').fill('Trinity Continuum Manufacturing Facility Overview');
+  const publicLink=page.locator('#media-results').getByRole('link',{name:'Open public original'}).first();
+  await expect(publicLink).toHaveAttribute('href','assets/gallery-manufacturing-overview.svg');
+  const response=await request.get(base+'/assets/gallery-manufacturing-overview.svg');
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain('data:image/png;base64,');
+  await page.locator('#media-search').fill('no-such-media-label-7b21');
+  await expect(page.locator('#media-count')).toHaveText('0 matching source entries');
+  await expect(page.locator('#media-next')).toBeDisabled();
+});
