@@ -257,3 +257,16 @@ test('three recovered historical manufacturing images preserve exact original by
   await expect(page.locator('#media-results').getByRole('link',{name:'Open public original'})).toHaveAttribute('href',path);
  }
 });
+
+
+test('eight recovered historical concept sheets retain exact originals and direct gallery routes',async({page,request})=>{
+ const {createHash}=require('node:crypto');
+ const items=[["Gold Master Manufacturing Facility Drawing Set","manufacturing-gold-drawing-set.png","bdc0c4a1530d20cfabb6808a43bbbae2e479f4a91066b7f3b9ea2493ad97ce82","Gold Master Manufacturing Facility Drawing Set.png"],["Manufacturing Facility Building Sections_Blueprint","manufacturing-building-sections.png","20a31d7ccb80ae383c63cd34d63331961f147785b6fdc9f4f8a60240ad183f41","Manufacturing Facility Building Sections_Blueprint.png"],["Manufacturing Facility CAD Drawing Set","manufacturing-cad-drawing-set.png","9a329aaab92f1c24839f5b469263b567f98b663f43489e7fff08bfa1a85101f8",null],["Manufacturing Facility Elevations Drawing Sheet","manufacturing-elevations-sheet.png","8d4b2a9dbfe0892fa967d0792b7489c8165ee5aa681b4b62a02820e743547303","Manufacturing Facility Elevations Drawing Sheet.png"],["Manufacturing Facility Engineering Drawing Package","manufacturing-engineering-drawing-package.png","6f2d89ec407dc6d66e0559819832c7923c30f23e00a3c3131ef3f7d5d6e1ad58","Manufacturing Facility Engineering Drawing Package.png"],["Manufacturing Facility Multi-Layer Drawing Set","manufacturing-multi-layer-drawing-set.png","b97343286a3414a5501a0bfc9c8e251d13be997566cd96d72e0e1d433fd57162",null],["Manufacturing Facility Site Plan Blueprint","manufacturing-site-plan.png","24e3fd1d9ae204557e1e96bc00dded75d63635c0d3e7ac0c69e2f06ec0a1e077",null],["Manufacturing Facility Structural Floor Plan","manufacturing-structural-floor-plan.png","bc5be07cbd7919bad2707d0178dc2ac28ebd62b005e1f3983685a1bc7be3b3ff","Manufacturing Facility Structural Floor Plan.png"]];
+ await page.goto(base+'/media.html');
+ for(const [label,name,hash,query] of items){
+  const path='assets/'+name;
+  await expect(page.locator('#pictures article').filter({has:page.getByRole('heading',{name:label,exact:true})}).getByRole('link')).toHaveAttribute('href',path);
+  const r=await request.get(base+'/'+path);expect(r.status()).toBe(200);expect(r.headers()['content-type']).toContain('image/png');expect(createHash('sha256').update(await r.body()).digest('hex')).toBe(hash);
+  if(query){await page.locator('#media-search').fill(query);await expect(page.locator('#media-results').getByRole('link',{name:'Open public original'}).filter({hasNotText:'never-match-token'}).first()).toHaveAttribute('href',path);}
+ }
+});
