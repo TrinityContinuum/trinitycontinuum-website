@@ -240,3 +240,20 @@ test('two public film contact sheets open exact recovered JPEG originals from pa
     await expect(page.locator('#media-results').getByRole('link',{name:'Open public original'})).toHaveAttribute('href',path);
   }
 });
+
+test('three recovered historical manufacturing images preserve exact original bytes and direct links',async({page,request})=>{
+ const {createHash}=require('node:crypto');
+ const items=[
+ ['Manufacturing Facility Blueprint Infographic','manufacturing-blueprint-infographic.png','d9e050b268a729417e1da06419bd82bec0d93afe55c8f5afd908d0ea5462f90c'],
+ ['Manufacturing Facility Bird’s-Eye Layout','manufacturing-birds-eye-layout.png','452525fcce5cee6925d54c6ec8b8d999d786e4e8f053b1d2790465edfa44b818'],
+ ['Manufacturing Facility Elevation Drawing Sheet','manufacturing-elevation-drawing.png','3deee8a3d9ce619c11d33467ecc5500127bf7dbb6c4495fd52dbf4ec0427e4df']
+ ];
+ await page.goto(base+'/media.html');
+ for(const [label,name,hash] of items){
+  const path='assets/'+name;
+  await expect(page.locator('#pictures article').filter({has:page.getByRole('heading',{name:label,exact:true})}).getByRole('link')).toHaveAttribute('href',path);
+  const r=await request.get(base+'/'+path);expect(r.status()).toBe(200);expect(r.headers()['content-type']).toContain('image/png');expect(createHash('sha256').update(await r.body()).digest('hex')).toBe(hash);
+  await page.locator('#media-search').fill(label+'.png');
+  await expect(page.locator('#media-results').getByRole('link',{name:'Open public original'})).toHaveAttribute('href',path);
+ }
+});
