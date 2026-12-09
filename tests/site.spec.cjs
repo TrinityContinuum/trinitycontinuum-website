@@ -112,3 +112,30 @@ test('internal return to index does not restart introduction', async ({page}) =>
   await page.goBack();
   await expect(page).toHaveURL(/publications\.html$/);
 });
+
+test('all five original presentation artwork links resolve without sign-in', async ({page,request}) => {
+  await page.goto(base+'/film-presentations.html');
+  const originals=page.getByRole('link',{name:'Open original image',exact:true});
+  await expect(originals).toHaveCount(5);
+  for(const link of await originals.all()){
+    const href=await link.getAttribute('href');
+    expect(href).toMatch(/^assets\/gallery-[a-z-]+\.svg$/);
+    const response=await request.get(new URL(href,base+'/').href);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('image/svg+xml');
+    expect(await response.text()).toContain('data:image/png;base64,');
+  }
+});
+test('presentation illustration opens and closes via keyboard and close button',async({page})=>{
+  await page.goto(base+'/film-presentations.html');
+  const card=page.locator('.visual-ref-open').first();
+  const dialog=page.locator('#visual-ref-modal');
+  await card.click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#visual-ref-modal-image')).toHaveAttribute('src','assets/gallery-six-trailer-storyboard.svg');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await card.click();
+  await page.locator('#visual-ref-modal-close').click();
+  await expect(dialog).not.toBeVisible();
+});
