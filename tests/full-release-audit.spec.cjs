@@ -145,7 +145,8 @@ test('film presentation retains four distinct approved embedded destinations', a
   const urls=await page.locator('iframe[src*="app.heygen.com/embeds/"]').evaluateAll(els=>els.map(el=>el.getAttribute('src')));
   expect(urls).toHaveLength(4);
   expect(new Set(urls).size).toBe(4);
-  await expect(page.locator('#film-02')).toContainText('Historical film title retained');
+  await expect(page.locator('#film-02')).toContainText('Historical utility-core film: Six Trailers. One Continuum.');
+  await expect(page.locator('#film-02 h2')).toHaveText('Eight Trailers. One Continuum.');
 });
 test('superseded four-trailer technical media is clearly identified as historical', async ({page}) => {
   await page.goto(BASE+'/media.html',{waitUntil:'domcontentloaded'});
@@ -365,7 +366,8 @@ for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900}
         await expect.poll(()=>preview.evaluate(img=>img.complete&&img.naturalWidth>0),{timeout:15000}).toBe(true);
         expect(await preview.getAttribute('src')).toBe(await preview.getAttribute('data-preview-src'));
       }
-      expect(new Set(requested).size).toBe(5);
+      // The updated vector overview is shared with the eager walkthrough; the other four gallery originals must remain deferred.
+      expect(new Set(requested).size).toBe(4);
       const button=page.locator('.visual-ref-open').first();
       const original=await button.getAttribute('data-image');
       await button.focus();

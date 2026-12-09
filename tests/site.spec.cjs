@@ -113,17 +113,22 @@ test('internal return to index does not restart introduction', async ({page}) =>
   await expect(page).toHaveURL(/publications\.html$/);
 });
 
-test('all five original presentation artwork links resolve without sign-in', async ({page,request}) => {
+test('all five presentation artwork links resolve without sign-in', async ({page,request}) => {
   await page.goto(base+'/film-presentations.html');
   const originals=page.getByRole('link',{name:'Open original image',exact:true});
   await expect(originals).toHaveCount(5);
   for(const link of await originals.all()){
     const href=await link.getAttribute('href');
-    expect(href).toMatch(/^assets\/gallery-[a-z-]+\.svg$/);
+    expect(href).toMatch(/^assets\/(?:gallery-[a-z-]+|texas-eight-trailer-overview)\.svg$/);
     const response=await request.get(new URL(href,base+'/').href);
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('image/svg+xml');
-    expect(await response.text()).toContain('data:image/png;base64,');
+    const svg=await response.text();
+    if(href==='assets/texas-eight-trailer-overview.svg') {
+      expect(svg).toContain('EIGHT TRAILERS. ONE TEXAS CONFIGURATION.');
+      expect(svg).toContain('BFS');
+      expect(svg).toContain('data center');
+    } else expect(svg).toContain('data:image/png;base64,');
   }
 });
 test('presentation illustration opens and closes via keyboard and close button',async({page})=>{
@@ -132,7 +137,7 @@ test('presentation illustration opens and closes via keyboard and close button',
   const dialog=page.locator('#visual-ref-modal');
   await card.click();
   await expect(dialog).toBeVisible();
-  await expect(page.locator('#visual-ref-modal-image')).toHaveAttribute('src','assets/gallery-six-trailer-storyboard.svg');
+  await expect(page.locator('#visual-ref-modal-image')).toHaveAttribute('src','assets/texas-eight-trailer-overview.svg');
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await card.click();
@@ -269,4 +274,23 @@ test('eight recovered historical concept sheets retain exact originals and direc
   const r=await request.get(base+'/'+path);expect(r.status()).toBe(200);expect(r.headers()['content-type']).toContain('image/png');expect(createHash('sha256').update(await r.body()).digest('hex')).toBe(hash);
   if(query){await page.locator('#media-search').fill(query);await expect(page.locator('#media-results').getByRole('link',{name:'Open public original'}).filter({hasNotText:'never-match-token'}).first()).toHaveAttribute('href',path);}
  }
+});
+
+
+test('current eight-trailer film uses same-origin browser playback with captions',async({page,request})=>{
+  const media=await request.get(base+'/assets/trinity-eight-trailers.mp4');
+  expect(media.status()).toBe(200);
+  expect(media.headers()['content-type']).toContain('video/mp4');
+  expect((await media.body()).length).toBeGreaterThan(100000);
+  const captions=await request.get(base+'/assets/trinity-eight-trailers.vtt');
+  expect(captions.status()).toBe(200);
+  expect(await captions.text()).toContain('WEBVTT');
+  await page.goto(base+'/film-presentations.html',{waitUntil:'domcontentloaded'});
+  const player=page.locator('#eight-trailer-film');
+  await expect(player).toBeVisible();
+  await expect(player.locator('source')).toHaveAttribute('src','assets/trinity-eight-trailers.mp4');
+  await expect(player.locator('track')).toHaveAttribute('src','assets/trinity-eight-trailers.vtt');
+  await player.evaluate(v=>{v.muted=true;v.play().catch(()=>{});});
+  await expect.poll(()=>player.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(0.1);
+  await player.evaluate(v=>v.pause());
 });
