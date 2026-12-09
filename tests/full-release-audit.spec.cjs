@@ -349,7 +349,7 @@ for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900}
       await context.route('**/*', route => {
         const url=new URL(route.request().url());
         if(url.origin!==new URL(BASE).origin)return route.abort('blockedbyclient');
-        if(/\/assets\/(?:gallery-.*|texas-eight-trailer-overview)\.svg$/.test(url.pathname))requested.push(url.pathname);
+        if(/\/assets\/gallery-.*\.svg$/.test(url.pathname))requested.push(url.pathname);
         return route.continue();
       });
       const page=await context.newPage();
@@ -366,7 +366,8 @@ for (const [device, viewport] of Object.entries({desktop:{width:1440,height:900}
         await expect.poll(()=>preview.evaluate(img=>img.complete&&img.naturalWidth>0),{timeout:15000}).toBe(true);
         expect(await preview.getAttribute('src')).toBe(await preview.getAttribute('data-preview-src'));
       }
-      expect(new Set(requested).size).toBe(5);
+      // The updated vector overview is shared with the eager walkthrough; the other four gallery originals must remain deferred.
+      expect(new Set(requested).size).toBe(4);
       const button=page.locator('.visual-ref-open').first();
       const original=await button.getAttribute('data-image');
       await button.focus();
