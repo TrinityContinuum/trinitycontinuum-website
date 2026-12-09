@@ -99,3 +99,18 @@ test('native browser fullscreen or standards-based fallback can open and exit', 
   await viewer.locator('.film-presentation-exit').click();
   await expect(viewer).not.toHaveClass(/film-presentation-expanded/);
 });
+
+test('original public players are in stable HTML containers before initialization; separate player links match',async({page,request})=>{
+  const response=await request.get(BASE+'/film-presentations.html');
+  const html=await response.text();
+  const staticFrames=await page.evaluate(source=>{
+    const d=new DOMParser().parseFromString(source,'text/html');
+    return Array.from(d.querySelectorAll('#four-visions .film-presentation-viewer > .film-presentation-viewport > iframe'),x=>x.getAttribute('src'));
+  },html);
+  expect(staticFrames).toEqual(knownFilms);
+  await page.goto(BASE+'/film-presentations.html');
+  const direct=page.getByRole('link',{name:'Open this film in its separate public player'});
+  await expect(direct).toHaveCount(4);
+  expect(await direct.evaluateAll(a=>a.map(x=>x.getAttribute('href')))).toEqual(knownFilms);
+  await expect(page.locator('#four-visions .film-presentation-toolbar')).toHaveCount(4);
+});
