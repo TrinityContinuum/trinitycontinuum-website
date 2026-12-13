@@ -329,3 +329,20 @@ test('Vision 01 leads with the current narrated eight-trailer introduction',asyn
   await expect.poll(()=>player.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(0.1);
   await player.evaluate(v=>v.pause());
 });
+
+for (const [label, viewport] of [['desktop', {width:1440,height:900}],['mobile',{width:390,height:844}]]) {
+  test('direct Extended Platform Horizons entry settles below sticky header '+label, async ({page})=>{
+    await page.setViewportSize(viewport);
+    await page.route('**/assets/media-catalog.json',async route=>{await new Promise(resolve=>setTimeout(resolve,700));await route.continue();});
+    await page.goto(base+'/media.html#horizons-gallery');
+    await expect(page.locator('#media-count')).toContainText('matching source entries');
+    await expect.poll(async()=>page.evaluate(()=>{
+      const section=document.getElementById('horizons-gallery'),header=document.querySelector('.site-header');
+      return Math.round(section.getBoundingClientRect().top-header.getBoundingClientRect().bottom);
+    }),{timeout:10000}).toBeGreaterThanOrEqual(0);
+    await expect.poll(async()=>page.evaluate(()=>{
+      const section=document.getElementById('horizons-gallery'),header=document.querySelector('.site-header');
+      return Math.round(section.getBoundingClientRect().top-header.getBoundingClientRect().bottom);
+    }),{timeout:10000}).toBeLessThanOrEqual(24);
+  });
+}
