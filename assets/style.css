@@ -37,3 +37,8 @@ body{font-family:Arial,Helvetica,sans-serif}.brand,.section h2,.page-hero h1,.he
 
 /* Privacy links must be recognizable without relying on color alone (WCAG 1.4.1). */
 a[href$="privacy.html"]{text-decoration:underline;text-underline-offset:2px}
+
+/* EPH09: keep the existing privacy settings control in normal document flow on narrow screens. Consent behavior is unchanged. */
+@media(max-width:850px){
+  .trinity-privacy-settings{position:static;display:block;min-height:44px;max-width:calc(100% - 36px);margin:12px auto 20px;white-space:normal}
+}
