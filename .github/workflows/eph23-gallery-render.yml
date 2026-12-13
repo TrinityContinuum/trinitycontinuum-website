@@ -13,42 +13,58 @@ jobs:
         with:
           ref: 78ce93fd5b6d6f074fbe416052d5b89808ed7935
           persist-credentials: false
-      - name: Check corrected public delivery
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Final live gallery screenshots and public request forms
         run: |
           mkdir -p evidence
-          python - <<'PY'
-          import urllib.request, hashlib, json, pathlib, time
-          base='https://trinitycontinuum.com/'
-          rev='78ce93fd5b6d6f074fbe416052d5b89808ed7935'
-          paths=['product-development.html','media.html','assets/horizons/maritime-overview-portfolio-7883fcb8eb.webp','assets/horizons/maritime-flagship-portfolio-7f6979bee9.webp','assets/horizons/maritime-captain-suite-concept-4fa2450e9a.webp','assets/horizons/maritime-recreation-lounge-concept-20692cc5ac.webp']
-          rows=[]
-          def probe(path,q):
-              want=pathlib.Path(path).read_bytes()
-              out={'path':path,'variant':q or 'plain','expectedBytes':len(want),'expectedSHA256':hashlib.sha256(want).hexdigest()}
-              try:
-                  with urllib.request.urlopen(urllib.request.Request(base+path+q,headers={'Cache-Control':'no-cache','User-Agent':'Mozilla/5.0','Accept':'*/*'}),timeout=15) as r:
-                      body=r.read()
-                      out.update(status=r.status,size=len(body),sha256=hashlib.sha256(body).hexdigest(),exact=r.status==200 and body==want)
-              except Exception as e: out.update(error=str(e)[:160],exact=False)
-              print(json.dumps(out),flush=True)
-              rows.append(out)
-              return out['exact']
-          # Wait only for corrected HTML to reach the public host, then record each asset result.
-          ready=False
-          for attempt in range(8):
-              ready=all([probe(p,'?release='+rev) for p in paths[:2]])
-              if ready: break
-              time.sleep(5)
-          if ready:
-              passed=[probe(p,q) for p in paths for q in ['', '?release='+rev]]
-          else:
-              passed=[]
-          pathlib.Path('evidence/results.json').write_text(json.dumps({'ready':ready,'results':rows},indent=2))
-          if not ready or not all(passed): raise SystemExit(1)
-          PY
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('fs');
+          const crypto=require('node:crypto');
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          (async()=>{
+            const b=await chromium.launch();
+            const results=[];
+            try {
+              for(const [device,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+                const c=await b.newContext({viewport:{width,height},isMobile:device==='mobile',hasTouch:device==='mobile',deviceScaleFactor:1});
+                await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+                for(const [path,section] of [['product-development.html','#extended-platform-horizons'],['media.html','#horizons-gallery']]){
+                  const p=await c.newPage();
+                  const record={device,path,pass:false};
+                  try {
+                    const r=await p.goto('https://trinitycontinuum.com/'+path+'?release=78ce93fd5b6d6f074fbe416052d5b89808ed7935',{waitUntil:'domcontentloaded',timeout:20000});
+                    record.exact=r.status()===200&&hash(await r.body())===hash(fs.readFileSync(path));
+                    const decline=p.getByRole('button',{name:'Decline',exact:true});if(await decline.isVisible())await decline.click();
+                    const gallery=p.locator(section);await gallery.waitFor({state:'visible',timeout:10000});
+                    await gallery.evaluate(async el=>{await document.fonts.ready;await Promise.allSettled([...el.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))});
+                    record.layout=await gallery.evaluate(el=>({images:[...el.querySelectorAll('img')].map(i=>({src:i.getAttribute('src'),loaded:i.naturalWidth>0,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,ratio:i.naturalWidth/i.naturalHeight})),viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+                    let i=0;for(const card of await gallery.locator('article.card').all()){if(await card.locator('img').count())await card.screenshot({path:'evidence/'+device+'-'+path+'-'+i+++'.png',animations:'disabled',timeout:15000});}
+                    record.pass=record.exact&&record.layout.images.length===10&&record.layout.scrollWidth<=record.layout.viewport+2&&record.layout.images.every(i=>i.loaded&&i.width>0&&i.height>0&&Math.abs(i.width/i.height-i.ratio)<0.06);
+                  }catch(e){record.error=e.message.slice(0,200)}
+                  results.push(record);console.log(JSON.stringify(record));await p.close();
+                }
+                await c.close();
+              }
+              const c=await b.newContext();
+              await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+              for(const kind of ['engineering','library','investor']){
+                const p=await c.newPage();const rec={gateway:kind,pass:false};
+                try{const r=await p.goto('https://trinitycontinuum.com/gold-request.html?package='+kind,{waitUntil:'domcontentloaded',timeout:15000});const main=p.locator('main');rec.pass=r.status()===200&&(await main.innerText({timeout:5000})).includes('No documents are released automatically.')&&await p.locator('#gold-request-form').isVisible()&&await main.locator('a[href*="drive.google.com"],a[href*="docs.google.com"],iframe,embed,object,a[href$=".pdf"]').count()===0;}catch(e){rec.error=e.message.slice(0,200)}
+                results.push(rec);console.log(JSON.stringify(rec));await p.close();
+              }
+              await c.close();
+            } finally {fs.writeFileSync('evidence/results.json',JSON.stringify(results,null,2));await b.close();}
+            if(results.length!==7||results.some(x=>!x.pass))process.exitCode=1;
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: eph25-corrected-delivery
+          name: eph26-live-gallery-screenshots
           path: evidence/
           retention-days: 3
