@@ -7,51 +7,48 @@ permissions:
 jobs:
   gallery:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1ef707fe472d48dc6dde72d9db770a6b3c4c8c68
+          ref: 78ce93fd5b6d6f074fbe416052d5b89808ed7935
           persist-credentials: false
-      - name: Compare failed public asset delivery with alternate public URL forms
-        shell: bash
+      - name: Check corrected public delivery
         run: |
           mkdir -p evidence
           python - <<'PY'
-          import urllib.request, urllib.error, hashlib, json, time, subprocess, pathlib
-          from concurrent.futures import ThreadPoolExecutor
+          import urllib.request, hashlib, json, pathlib, time
           base='https://trinitycontinuum.com/'
-          rev='1ef707fe472d48dc6dde72d9db770a6b3c4c8c68'
-          paths=['media.html','assets/horizons/maritime-overview-portfolio.webp','assets/horizons/maritime-flagship-portfolio.webp','assets/horizons/maritime-captain-suite-concept.webp','assets/horizons/maritime-recreation-lounge-concept.webp']
-          variants=[('plain',''),('release','?release='+rev),('nonce','?eph24='+str(int(time.time())))]
-          def check(job):
-              path,label,q,client=job
-              expected=pathlib.Path(path).read_bytes()
-              out={'path':path,'variant':label,'client':client,'expectedSize':len(expected),'expectedHash':hashlib.sha256(expected).hexdigest()}
+          rev='78ce93fd5b6d6f074fbe416052d5b89808ed7935'
+          paths=['product-development.html','media.html','assets/horizons/maritime-overview-portfolio-7883fcb8eb.webp','assets/horizons/maritime-flagship-portfolio-7f6979bee9.webp','assets/horizons/maritime-captain-suite-concept-4fa2450e9a.webp','assets/horizons/maritime-recreation-lounge-concept-20692cc5ac.webp']
+          rows=[]
+          def probe(path,q):
+              want=pathlib.Path(path).read_bytes()
+              out={'path':path,'variant':q or 'plain','expectedBytes':len(want),'expectedSHA256':hashlib.sha256(want).hexdigest()}
               try:
-                  if client=='urllib':
-                      req=urllib.request.Request(base+path+q,headers={'User-Agent':'Mozilla/5.0 EPH24 public read-only verification','Cache-Control':'no-cache','Accept':'*/*'})
-                      with urllib.request.urlopen(req,timeout=15) as r:
-                          body=r.read()
-                          out.update(status=r.status,headers={k:r.headers.get(k) for k in ['content-type','content-length','content-encoding','age','cache-control','x-cache','server','etag']})
-                  else:
-                      proc=subprocess.run(['curl','-sS','-L','--max-time','15','-H','Cache-Control: no-cache','-A','Mozilla/5.0','--compressed','-w','\\n%{http_code}',base+path+q],capture_output=True,timeout=20)
-                      if proc.returncode: raise RuntimeError(proc.stderr.decode(errors='replace')[:180])
-                      body,status=proc.stdout.rsplit(b'\\n',1)
-                      out.update(status=int(status))
-                  out.update(size=len(body),sha=hashlib.sha256(body).hexdigest(),exact=body==expected)
-              except Exception as e: out.update(error=str(e)[:200],exact=False)
+                  with urllib.request.urlopen(urllib.request.Request(base+path+q,headers={'Cache-Control':'no-cache','User-Agent':'Mozilla/5.0','Accept':'*/*'}),timeout=15) as r:
+                      body=r.read()
+                      out.update(status=r.status,size=len(body),sha256=hashlib.sha256(body).hexdigest(),exact=r.status==200 and body==want)
+              except Exception as e: out.update(error=str(e)[:160],exact=False)
               print(json.dumps(out),flush=True)
-              return out
-          jobs=[(p,l,q,cl) for p in paths for l,q in variants for cl in ['urllib','curl']]
-          with ThreadPoolExecutor(max_workers=5) as pool: results=list(pool.map(check,jobs))
-          pathlib.Path('evidence/delivery.json').write_text(json.dumps(results,indent=2))
-          if any(not r['exact'] for r in results): raise SystemExit(1)
+              rows.append(out)
+              return out['exact']
+          # Wait only for corrected HTML to reach the public host, then record each asset result.
+          ready=False
+          for attempt in range(8):
+              ready=all([probe(p,'?release='+rev) for p in paths[:2]])
+              if ready: break
+              time.sleep(5)
+          if ready:
+              passed=[probe(p,q) for p in paths for q in ['', '?release='+rev]]
+          else:
+              passed=[]
+          pathlib.Path('evidence/results.json').write_text(json.dumps({'ready':ready,'results':rows},indent=2))
+          if not ready or not all(passed): raise SystemExit(1)
           PY
-      - name: Preserve delivery comparison
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: eph24-delivery-comparison
+          name: eph25-corrected-delivery
           path: evidence/
           retention-days: 3
