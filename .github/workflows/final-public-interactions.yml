@@ -1,0 +1,88 @@
+name: Final public interaction evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/final-public-interactions.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted-visitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Intro playback and unobscured full-page captures
+        run: |
+          mkdir -p final-evidence
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          const base='https://trinitycontinuum.com';
+          const routes=fs.readdirSync('.').filter(p=>p.endsWith('.html')&&p!=='404.html').sort();
+          const output=[];
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            for(const [label,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+              const ctx=await browser.newContext({viewport:{width,height},isMobile:label==='mobile',hasTouch:label==='mobile'});
+              await ctx.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+              const page=await ctx.newPage();
+              const intro={type:'intro',viewport:label};
+              try{
+                await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+                const video=page.locator('#trinity-intro-video');
+                await video.waitFor({state:'visible',timeout:10000});
+                await page.waitForFunction(()=>{const v=document.querySelector('#trinity-intro-video');return v&&v.currentTime>=2&&v.readyState>=2&&v.videoWidth>0},null,{timeout:30000});
+                intro.playback=await video.evaluate(v=>({time:v.currentTime,duration:v.duration,width:v.videoWidth,height:v.videoHeight,paused:v.paused,muted:v.muted,error:v.error?.code??null,frames:v.getVideoPlaybackQuality?.().totalVideoFrames??null}));
+                await page.screenshot({path:'final-evidence/'+label+'-intro-playing.png'});
+                await page.getByRole('button',{name:/Skip Intro/i}).click();
+                await page.waitForURL('**/film-presentations.html');
+                intro.skip=true;
+                intro.pass=intro.playback.time>=2&&intro.playback.width>0&&!intro.playback.error;
+              }catch(e){intro.pass=false;intro.error=String(e).slice(0,300);}
+              output.push(intro);console.log(JSON.stringify(intro));
+              await page.goto(base+'/index.html?view=site',{waitUntil:'domcontentloaded'});
+              const decline=page.getByRole('button',{name:'Decline',exact:true});
+              if(await decline.isVisible()) await decline.click();
+              for(const route of routes){
+                const result={type:'unobscured-fullpage',viewport:label,route};
+                try{
+                  await page.goto(base+'/'+route+(route==='index.html'?'?view=site':''),{waitUntil:'domcontentloaded',timeout:25000});
+                  const decline=page.getByRole('button',{name:'Decline',exact:true});
+                  if(await decline.isVisible()) await decline.click();
+                  await page.locator('h1').first().waitFor({state:'visible'});
+                  await page.evaluate(async()=>{await document.fonts.ready;for(const img of document.images)if(img.loading==='lazy')img.loading='eager';});
+                  result.consent=await page.evaluate(()=>localStorage.getItem('trinity_analytics_consent_v1'));
+                  result.overlay=await page.locator('#trinity-consent-banner,#trinity-film-intro').count();
+                  await page.screenshot({path:'final-evidence/'+label+'-'+route+'.png',fullPage:true,animations:'disabled',timeout:20000});
+                  result.pass=result.consent==='declined'&&result.overlay===0;
+                }catch(e){result.pass=false;result.error=String(e).slice(0,300);}
+                output.push(result);console.log(JSON.stringify(result));
+              }
+              await ctx.close();
+            }
+            const req=await browser.newContext();
+            const eli={type:'external-reference',name:'ELI'};
+            try{
+              const r=await req.request.get('https://www.eli.org/sites/default/files/files-pdf/Data%20Centers%20and%20Water%20Fact%20Sheet%20ELI%20January%202026%20%281%29.pdf',{timeout:20000,failOnStatusCode:false});
+              const b=await r.body();
+              eli.status=r.status();eli.contentType=r.headers()['content-type'];eli.pdf=b.subarray(0,5).toString()==='%PDF-';eli.pass=eli.status===200&&eli.pdf;
+            }catch(e){eli.pass=false;eli.error=String(e).slice(0,300);}
+            output.push(eli);console.log(JSON.stringify(eli));
+            fs.writeFileSync('final-evidence/results.json',JSON.stringify(output,null,2));
+            console.log('FINAL_INTERACTION_CHECKS '+output.filter(x=>x.pass).length+'/'+output.length);
+            await browser.close();
+            if(output.some(x=>!x.pass))process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-public-interaction-evidence
+          path: final-evidence/
+          retention-days: 3
