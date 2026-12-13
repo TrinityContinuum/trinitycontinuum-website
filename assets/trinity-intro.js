@@ -1,4 +1,4 @@
-/* Trinity Continuum cinematic homepage introduction, REV D */
+/* Trinity Continuum cinematic homepage introduction, REV E */
 (() => {
   'use strict';
 
@@ -32,11 +32,11 @@
         id="trinity-intro-video"
         playsinline
         preload="auto"
-        aria-label="Trinity Continuum introduction"
-        src="assets/trinity-intro-captioned.mp4"
-      ></video>
+        aria-label="Trinity Continuum current eight-trailer introduction"
+        src="assets/trinity-vision01-current.mp4"
+      ><track kind="captions" src="assets/trinity-vision01-current.vtt" srclang="en" label="English"></video>
 
-      <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six utility-core trailers + BFS + data center. Original concept film may depict the earlier utility core.</div>
+      <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six utility-core trailers + BFS + data center. Conceptual development configuration; not a certified installation.</div>
       <div class="trinity-intro-actions">
         <button id="trinity-intro-sound" type="button" hidden>
           Restart with Sound
