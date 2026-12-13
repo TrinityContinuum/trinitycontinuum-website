@@ -1,0 +1,50 @@
+name: CP29 single desktop diagnostic
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cp29-desktop-retest.yml'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p evidence
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('fs');
+          (async()=>{
+            const b=await chromium.launch();
+            const c=await b.newContext({viewport:{width:1440,height:900}});
+            await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+            const p=await c.newPage();
+            const result={};
+            try{
+              const r=await p.goto('https://trinitycontinuum.com/data-center-environment.html',{waitUntil:'domcontentloaded',timeout:30000});
+              result.status=r.status();result.url=p.url();result.title=await p.title();
+              const decline=p.getByRole('button',{name:'Decline',exact:true});
+              if(await decline.isVisible())await decline.click();
+              await p.locator('h1').first().waitFor({state:'visible',timeout:30000});
+              result.heading=await p.locator('h1').first().innerText();
+              result.visible=await p.locator('h1').first().isVisible();
+              result.consent=await p.evaluate(()=>localStorage.getItem('trinity_analytics_consent_v1'));
+              await p.evaluate(async()=>{await document.fonts.ready;for(const i of document.images)i.loading='eager'});
+              result.pass=result.status===200&&result.visible&&result.consent==='declined'&&result.heading.includes('Can data centers grow');
+            }catch(e){result.error=String(e);result.pass=false}
+            try{await p.screenshot({path:'evidence/desktop.png',fullPage:true,timeout:20000})}catch(e){result.screenshotError=String(e);result.pass=false}
+            fs.writeFileSync('evidence/result.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));await b.close();if(!result.pass)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cp29-desktop-evidence
+          path: evidence/
+          retention-days: 3
