@@ -7,82 +7,51 @@ permissions:
 jobs:
   gallery:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           ref: 1ef707fe472d48dc6dde72d9db770a6b3c4c8c68
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-save --no-package-lock playwright
-      - run: npx playwright install --with-deps chromium
-      - name: Capture public gallery and read-only request gateway
+      - name: Compare failed public asset delivery with alternate public URL forms
+        shell: bash
         run: |
           mkdir -p evidence
-          node <<'JS'
-          const {chromium}=require('playwright');
-          const fs=require('fs');
-          const assert=require('node:assert/strict');
-          const crypto=require('node:crypto');
-          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-          (async()=>{
-            const browser=await chromium.launch();
-            const results=[];
-            try {
-              for(const [device,width,height] of [['desktop',1440,900],['mobile',390,844]]){
-                const c=await browser.newContext({viewport:{width,height},isMobile:device==='mobile',hasTouch:device==='mobile',deviceScaleFactor:1});
-                await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
-                const p=await c.newPage();
-                for(const [path,section] of [['product-development.html','#extended-platform-horizons'],['media.html','#horizons-gallery']]){
-                  const url='https://trinitycontinuum.com/'+path+'?release=1ef707fe472d48dc6dde72d9db770a6b3c4c8c68&eph23='+Date.now();
-                  const r=await p.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
-                  assert.equal(r.status(),200);
-                  const actual=await r.body(), expected=fs.readFileSync(path);
-                  const direct=await c.request.get(url,{headers:{'Cache-Control':'no-cache'},failOnStatusCode:false});
-                  const exact=hash(actual)===hash(expected), directExact=hash(await direct.body())===hash(expected);
-                  const byteEvidence={device,path,browserHash:hash(actual),expectedHash:hash(expected),directHash:hash(await direct.body()),exact,directExact};
-                  results.push(byteEvidence);console.log(JSON.stringify(byteEvidence));
-                  const decline=p.getByRole('button',{name:'Decline',exact:true});if(await decline.isVisible())await decline.click();
-                  const gallery=p.locator(section);
-                  await gallery.waitFor({state:'visible'});
-                  await gallery.evaluate(async el=>{await document.fonts.ready;await Promise.allSettled([...el.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))});
-                  const layout=await gallery.evaluate(el=>({images:[...el.querySelectorAll('img')].map(i=>({src:i.getAttribute('src'),loaded:i.naturalWidth>0,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,ratio:i.naturalWidth/i.naturalHeight,alt:!!i.alt})),viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
-                  const layoutPass=layout.images.length===10&&layout.scrollWidth<=layout.viewport+2&&layout.images.every(i=>i.loaded&&i.alt&&i.width>0&&i.height>0&&Math.abs(i.width/i.height-i.ratio)<0.06);
-                  console.log(JSON.stringify({device,path,layoutPass,failedImages:layout.images.filter(i=>!i.loaded).map(i=>i.src)}));
-                  for(const i of layout.images.filter(i=>!i.loaded)){const rr=await c.request.get('https://trinitycontinuum.com/'+i.src+'?eph23='+Date.now(),{failOnStatusCode:false});console.log(JSON.stringify({publicAsset:i.src,status:rr.status(),contentType:rr.headers()['content-type'],sha:hash(await rr.body()),expected:hash(fs.readFileSync(i.src))}));}
-                  for(const [index,card] of (await gallery.locator('article.card').all()).entries()){
-                    if(await card.locator('img').count()) await card.screenshot({path:'evidence/'+device+'-'+path+'-card-'+index+'.png',animations:'disabled',timeout:20000}).catch(e=>console.log('Screenshot failure: '+e.message));
-                  }
-                  results.push({device,path,layout,pass:exact&&directExact&&layoutPass&&layoutPass});console.log(JSON.stringify({device,path,images:layout.images.length,viewport:width,pass:exact&&directExact}));
-                }
-                await c.close();
-              }
-              const c=await browser.newContext();
-              await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
-              const p=await c.newPage();
-              for(const kind of ['engineering','library','investor']){
-                const r=await p.goto('https://trinitycontinuum.com/gold-request.html?package='+kind,{waitUntil:'domcontentloaded'});
-                const main=p.locator('main');
-                assert.equal(r.status(),200);
-                assert.ok((await main.innerText()).includes('No documents are released automatically.'));
-                assert.ok(await p.locator('#gold-request-form').isVisible());
-                assert.equal(await main.locator('a[href*="drive.google.com"],a[href*="docs.google.com"],iframe,embed,object,a[href$=".pdf"]').count(),0);
-                results.push({gateway:kind,requestOnly:true,pass:true});
-                console.log(JSON.stringify({gateway:kind,requestOnly:true,pass:true}));
-              }
-              await c.close();
-              if(results.some(r=>r.pass===false))process.exitCode=1;
-            }finally{
-              fs.writeFileSync('evidence/results.json',JSON.stringify(results,null,2));
-              await browser.close();
-            }
-          })().catch(e=>{console.error(e.message);process.exitCode=1});
-          JS
-      - uses: actions/upload-artifact@v4
+          python - <<'PY'
+          import urllib.request, urllib.error, hashlib, json, time, subprocess, pathlib
+          from concurrent.futures import ThreadPoolExecutor
+          base='https://trinitycontinuum.com/'
+          rev='1ef707fe472d48dc6dde72d9db770a6b3c4c8c68'
+          paths=['media.html','assets/horizons/maritime-overview-portfolio.webp','assets/horizons/maritime-flagship-portfolio.webp','assets/horizons/maritime-captain-suite-concept.webp','assets/horizons/maritime-recreation-lounge-concept.webp']
+          variants=[('plain',''),('release','?release='+rev),('nonce','?eph24='+str(int(time.time())))]
+          def check(job):
+              path,label,q,client=job
+              expected=pathlib.Path(path).read_bytes()
+              out={'path':path,'variant':label,'client':client,'expectedSize':len(expected),'expectedHash':hashlib.sha256(expected).hexdigest()}
+              try:
+                  if client=='urllib':
+                      req=urllib.request.Request(base+path+q,headers={'User-Agent':'Mozilla/5.0 EPH24 public read-only verification','Cache-Control':'no-cache','Accept':'*/*'})
+                      with urllib.request.urlopen(req,timeout=15) as r:
+                          body=r.read()
+                          out.update(status=r.status,headers={k:r.headers.get(k) for k in ['content-type','content-length','content-encoding','age','cache-control','x-cache','server','etag']})
+                  else:
+                      proc=subprocess.run(['curl','-sS','-L','--max-time','15','-H','Cache-Control: no-cache','-A','Mozilla/5.0','--compressed','-w','\\n%{http_code}',base+path+q],capture_output=True,timeout=20)
+                      if proc.returncode: raise RuntimeError(proc.stderr.decode(errors='replace')[:180])
+                      body,status=proc.stdout.rsplit(b'\\n',1)
+                      out.update(status=int(status))
+                  out.update(size=len(body),sha=hashlib.sha256(body).hexdigest(),exact=body==expected)
+              except Exception as e: out.update(error=str(e)[:200],exact=False)
+              print(json.dumps(out),flush=True)
+              return out
+          jobs=[(p,l,q,cl) for p in paths for l,q in variants for cl in ['urllib','curl']]
+          with ThreadPoolExecutor(max_workers=5) as pool: results=list(pool.map(check,jobs))
+          pathlib.Path('evidence/delivery.json').write_text(json.dumps(results,indent=2))
+          if any(not r['exact'] for r in results): raise SystemExit(1)
+          PY
+      - name: Preserve delivery comparison
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: public-gallery-render-evidence
+          name: eph24-delivery-comparison
           path: evidence/
           retention-days: 3
