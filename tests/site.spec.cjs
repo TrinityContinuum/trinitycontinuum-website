@@ -110,6 +110,13 @@ for (const [label, viewport] of [['desktop',{width:1440,height:900}],['mobile',{
     await page.setViewportSize(viewport);
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.goto(base+'/index.html');
+    const player = page.locator('#trinity-intro-video');
+    await expect(player).toHaveAttribute('src','assets/trinity-intro-captioned.mp4');
+    await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
+    await expect.poll(() => player.evaluate(v => v.currentTime), {timeout:20000}).toBeGreaterThan(0.1);
+    await expect.poll(() => player.evaluate(v => v.duration), {timeout:10000}).toBeCloseTo(120.576,0);
+    expect(await player.evaluate(v => v.error)).toBeNull();
+    await expect(page.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
     await page.getByRole('button',{name:/Skip Intro/i}).click();
     await expect(page).toHaveURL(/film-presentations\.html$/);
     await page.goBack();
