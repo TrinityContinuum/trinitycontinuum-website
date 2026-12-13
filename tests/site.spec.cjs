@@ -66,6 +66,7 @@ test('Jack opening film displays on home and continues to the full four-film pre
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const videoResponse = await request.get(base + '/assets/trinity-intro-captioned.mp4');
   expect(videoResponse.status(), 'original captioned intro film must remain published').toBe(200);
+  expect(videoResponse.headers()['content-type']).toContain('video/mp4');
   expect((await videoResponse.body()).length).toBeGreaterThan(100000);
   await page.goto(base + '/index.html');
   const modal = page.getByRole('dialog', { name: /Trinity Continuum introduction film/i });
@@ -81,8 +82,9 @@ test('Jack opening film displays on home and continues to the full four-film pre
   expect(narration).toContain('one blow fill seal packaging trailer');
   expect(narration).toContain('one modular data center trailer');
   const player = page.locator('#trinity-intro-video');
-  await expect(player).toHaveAttribute('src', 'assets/trinity-vision01-current.mp4');
-  await expect(player.locator('track')).toHaveAttribute('src', 'assets/trinity-vision01-current.vtt');
+  await expect(player).toHaveAttribute('src', 'assets/trinity-intro-captioned.mp4');
+  await expect(modal.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
+  await expect(modal.getByRole('note')).toContainText('six-trailer utility core');
   await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
   await expect.poll(() => player.evaluate(v => v.currentTime), { timeout: 20000 }).toBeGreaterThan(0.1);
   await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeGreaterThan(30);
@@ -355,7 +357,7 @@ test('explicit intro replay works after completion and internal navigation witho
   await page.getByRole('link',{name:'Replay introductory video',exact:true}).click();
   await expect(page).toHaveURL(/index\.html\?view=intro$/);
   await expect(page.locator('#trinity-film-intro')).toBeVisible();
-  await expect(page.locator('#trinity-intro-video')).toHaveAttribute('src','assets/trinity-vision01-current.mp4');
+  await expect(page.locator('#trinity-intro-video')).toHaveAttribute('src','assets/trinity-intro-captioned.mp4');
   await page.getByRole('button',{name:/Skip Intro/i}).click();
   await expect(page).toHaveURL(/film-presentations\.html$/);
   await page.goBack();
