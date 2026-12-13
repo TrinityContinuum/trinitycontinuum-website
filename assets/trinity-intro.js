@@ -1,4 +1,4 @@
-/* Trinity Continuum cinematic homepage introduction, REV F */
+/* Trinity Continuum cinematic homepage introduction, REV H */
 (() => {
   'use strict';
 
@@ -34,11 +34,11 @@
         id="trinity-intro-video"
         playsinline
         preload="auto"
-        aria-label="Trinity Continuum current eight-trailer introduction"
-        src="assets/trinity-vision01-current.mp4"
-      ><track kind="captions" src="assets/trinity-vision01-current.vtt" srclang="en" label="English"></video>
+        aria-label="Trinity Continuum approved eight-trailer cinematic introduction"
+        src="assets/TC-PR94-cinematic-candidate-REV04.mp4"
+      ></video>
 
-      <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six utility-core trailers + BFS + data center. Conceptual development configuration; not a certified installation.</div>
+      <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six-trailer utility core, BFS packaging and a data-center trailer. Conceptual development; not a certified installation.</div>
       <div class="trinity-intro-actions">
         <button id="trinity-intro-sound" type="button" hidden>
           Restart with Sound

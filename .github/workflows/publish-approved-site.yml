@@ -34,6 +34,8 @@ jobs:
           set -euo pipefail
           test -s index.html
           test -s assets/trinity-intro-captioned.mp4
+          test -s assets/TC-PR94-cinematic-candidate-REV04.mp4
+          echo 'f6b302a21dc2b2113abc342a49d6c26a7e4c8bb1f8cdf236a7e2618fdc64a558  assets/TC-PR94-cinematic-candidate-REV04.mp4' | sha256sum -c -
           test -s assets/trinity-intro.js
           test -s film-presentations.html
           test -s CNAME
@@ -49,7 +51,7 @@ jobs:
           echo "PASS: original intro, four preserved film embeds and current native eight-trailer video exist in main."
       - name: Sweep all root HTML pages for local links and structure
         run: python3 scripts/public-portfolio-sweep.py
-      - name: Inspect original introductory MP4 streams
+      - name: Inspect approved REV04 introductory MP4 streams
         shell: bash
         run: |
           set -euo pipefail
@@ -57,8 +59,8 @@ jobs:
             echo "::warning::ffprobe not installed on runner; format verification unavailable"
             exit 0
           fi
-          video_codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 assets/trinity-intro-captioned.mp4 | head -n1)"
-          audio_codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 assets/trinity-intro-captioned.mp4 | head -n1)"
+          video_codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 assets/TC-PR94-cinematic-candidate-REV04.mp4 | head -n1)"
+          audio_codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 assets/TC-PR94-cinematic-candidate-REV04.mp4 | head -n1)"
           test -n "$video_codec"
           if [ -z "$audio_codec" ]; then echo "::error::Intro film has no encoded audio track"; exit 1; fi
           echo "PASS: Intro video stream=$video_codec; intro audio stream=$audio_codec."
@@ -86,9 +88,9 @@ jobs:
                  --header 'Cache-Control: no-cache' \
                  "https://trinitycontinuum.com/assets/trinity-intro.js?release=${GITHUB_SHA}" \
                  --output /tmp/trinity-intro.js \
-              && curl --fail --silent --show-error --location --head --max-time 15 \
-                 "https://trinitycontinuum.com/assets/trinity-intro-captioned.mp4?release=${GITHUB_SHA}" \
-                 --output /dev/null \
+              && curl --fail --silent --show-error --location --max-time 30 \
+                 "https://trinitycontinuum.com/assets/TC-PR94-cinematic-candidate-REV04.mp4?release=${GITHUB_SHA}" \
+                 --output /tmp/trinity-rev04.mp4 \
               && curl --fail --silent --show-error --location --max-time 15 \
                  --header 'Cache-Control: no-cache' \
                  "https://trinitycontinuum.com/media.html?release=${GITHUB_SHA}" \
@@ -103,6 +105,7 @@ jobs:
                  --output /tmp/trinity-sitemap.xml \
               && grep -Eq 'src="assets/trinity-intro\.js(\?[^"]*)?"' /tmp/trinity-home.html \
               && cmp -s assets/trinity-intro.js /tmp/trinity-intro.js \
+              && cmp -s assets/TC-PR94-cinematic-candidate-REV04.mp4 /tmp/trinity-rev04.mp4 \
               && grep -Fq "window.location.assign('film-presentations.html')" /tmp/trinity-intro.js \
               && grep -Fq 'film-presentations.html' /tmp/trinity-home.html \
               && grep -Fq '<title>Narrated Engineering Films & Media | Trinity Continuum</title>' /tmp/trinity-media.html \
