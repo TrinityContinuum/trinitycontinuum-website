@@ -38,11 +38,15 @@ jobs:
                 await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
                 const p=await c.newPage();
                 try{
-                  const r=await p.goto(host+'index.html?view=intro',{waitUntil:'domcontentloaded',timeout:30000});
+                  const r=await p.goto(host+'index.html?view=intro&release='+rev,{waitUntil:'domcontentloaded',timeout:30000});
                   assert.equal(r.status(),200);assert.equal(hash(await r.body()),hash(fs.readFileSync('index.html')));
                   await p.locator('#trinity-film-intro').waitFor({state:'visible',timeout:12000});
                   const v=p.locator('#trinity-intro-video');
                   assert.equal(await v.getAttribute('src'),'assets/trinity-vision01-current.mp4');
+                  await p.screenshot({path:'evidence/'+device+'-intro-initial.png'});
+                  const state=await v.evaluate(el=>({paused:el.paused,muted:el.muted,readyState:el.readyState,currentTime:el.currentTime,videoWidth:el.videoWidth,videoHeight:el.videoHeight,error:el.error?.message||null,visible:!!el.getBoundingClientRect().width,button:document.getElementById('trinity-intro-sound')?.textContent.trim()}));
+                  results.push({device,initialState:state});
+                  if(state.paused){const sound=p.locator('#trinity-intro-sound');if(await sound.isVisible())await sound.click();}
                   await p.waitForFunction(()=>document.getElementById('trinity-intro-video')?.currentTime>0.1,{},{timeout:20000});
                   await p.screenshot({path:'evidence/'+device+'-intro.png'});
                   // Trigger the actual ended handler without waiting through the full film.
@@ -56,7 +60,7 @@ jobs:
                   results.push({device,replay:true,progression:true,playback:true});
                 }catch(e){results.push({device,introError:e.message.slice(0,500)});}
                 try{
-                  const r=await p.goto(host+'media.html#horizons-gallery',{waitUntil:'domcontentloaded',timeout:30000});
+                  const r=await p.goto(host+'media.html?release='+rev+'#horizons-gallery',{waitUntil:'domcontentloaded',timeout:30000});
                   assert.equal(r.status(),200);assert.equal(hash(await r.body()),hash(fs.readFileSync('media.html')));
                   await p.waitForFunction(()=>document.getElementById('media-count')?.textContent.includes('matching source entries'),{},{timeout:20000});
                   await p.waitForFunction(()=>{const t=document.getElementById('horizons-gallery'),h=document.querySelector('.site-header');const gap=t.getBoundingClientRect().top-h.getBoundingClientRect().bottom;return gap>=0&&gap<=24;},{},{timeout:10000});
@@ -71,7 +75,7 @@ jobs:
               console.log(JSON.stringify(results));
               await browser.close();
             }
-            if(results.length!==4||results.some(r=>r.introError||r.galleryError))process.exitCode=1;
+            if(results.filter(r=>r.replay&&r.playback).length!==2||results.filter(r=>r.gallery).length!==2||results.some(r=>r.introError||r.galleryError))process.exitCode=1;
           })().catch(e=>{console.error(e.message);process.exitCode=1});
           JS
       - uses: actions/upload-artifact@v4
