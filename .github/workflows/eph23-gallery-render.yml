@@ -47,15 +47,15 @@ jobs:
                   const decline=p.getByRole('button',{name:'Decline',exact:true});if(await decline.isVisible())await decline.click();
                   const gallery=p.locator(section);
                   await gallery.waitFor({state:'visible'});
-                  await gallery.evaluate(async el=>{await document.fonts.ready;await Promise.all([...el.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))});
-                  const layout=await gallery.evaluate(el=>({images:[...el.querySelectorAll('img')].map(i=>({loaded:i.naturalWidth>0,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,ratio:i.naturalWidth/i.naturalHeight,alt:!!i.alt})),viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
-                  assert.equal(layout.images.length,10);
-                  assert.ok(layout.scrollWidth<=layout.viewport+2);
-                  assert.ok(layout.images.every(i=>i.loaded&&i.alt&&i.width>0&&i.height>0&&Math.abs(i.width/i.height-i.ratio)<0.06));
+                  await gallery.evaluate(async el=>{await document.fonts.ready;await Promise.allSettled([...el.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))});
+                  const layout=await gallery.evaluate(el=>({images:[...el.querySelectorAll('img')].map(i=>({src:i.getAttribute('src'),loaded:i.naturalWidth>0,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,ratio:i.naturalWidth/i.naturalHeight,alt:!!i.alt})),viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+                  const layoutPass=layout.images.length===10&&layout.scrollWidth<=layout.viewport+2&&layout.images.every(i=>i.loaded&&i.alt&&i.width>0&&i.height>0&&Math.abs(i.width/i.height-i.ratio)<0.06);
+                  console.log(JSON.stringify({device,path,layoutPass,failedImages:layout.images.filter(i=>!i.loaded).map(i=>i.src)}));
+                  for(const i of layout.images.filter(i=>!i.loaded)){const rr=await c.request.get('https://trinitycontinuum.com/'+i.src+'?eph23='+Date.now(),{failOnStatusCode:false});console.log(JSON.stringify({publicAsset:i.src,status:rr.status(),contentType:rr.headers()['content-type'],sha:hash(await rr.body()),expected:hash(fs.readFileSync(i.src))}));}
                   for(const [index,card] of (await gallery.locator('article.card').all()).entries()){
-                    if(await card.locator('img').count()) await card.screenshot({path:'evidence/'+device+'-'+path+'-card-'+index+'.png',animations:'disabled',timeout:20000});
+                    if(await card.locator('img').count()) await card.screenshot({path:'evidence/'+device+'-'+path+'-card-'+index+'.png',animations:'disabled',timeout:20000}).catch(e=>console.log('Screenshot failure: '+e.message));
                   }
-                  results.push({device,path,layout,pass:exact&&directExact});console.log(JSON.stringify({device,path,images:layout.images.length,viewport:width,pass:exact&&directExact}));
+                  results.push({device,path,layout,pass:exact&&directExact&&layoutPass&&layoutPass});console.log(JSON.stringify({device,path,images:layout.images.length,viewport:width,pass:exact&&directExact}));
                 }
                 await c.close();
               }
