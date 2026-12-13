@@ -1,0 +1,81 @@
+name: Public gallery render check
+on:
+  push:
+    branches: [eph23-public-gallery-render-check]
+    paths: ['.github/workflows/eph23-gallery-render.yml']
+permissions:
+  contents: read
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1ef707fe472d48dc6dde72d9db770a6b3c4c8c68
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Capture public gallery and read-only request gateway
+        run: |
+          mkdir -p evidence
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('fs');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            const results=[];
+            try {
+              for(const [device,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+                const c=await browser.newContext({viewport:{width,height},isMobile:device==='mobile',hasTouch:device==='mobile',deviceScaleFactor:1});
+                await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+                const p=await c.newPage();
+                for(const [path,section] of [['product-development.html','#extended-platform-horizons'],['media.html','#horizons-gallery']]){
+                  const r=await p.goto('https://trinitycontinuum.com/'+path+'?release=1ef707fe472d48dc6dde72d9db770a6b3c4c8c68',{waitUntil:'domcontentloaded',timeout:30000});
+                  assert.equal(r.status(),200);
+                  assert.ok((await r.body()).equals(fs.readFileSync(path)), 'release bytes mismatch');
+                  const decline=p.getByRole('button',{name:'Decline',exact:true});if(await decline.isVisible())await decline.click();
+                  const gallery=p.locator(section);
+                  await gallery.waitFor({state:'visible'});
+                  await gallery.evaluate(async el=>{await document.fonts.ready;await Promise.all([...el.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))});
+                  const layout=await gallery.evaluate(el=>({images:[...el.querySelectorAll('img')].map(i=>({loaded:i.naturalWidth>0,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,ratio:i.naturalWidth/i.naturalHeight,alt:!!i.alt})),viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+                  assert.equal(layout.images.length,10);
+                  assert.ok(layout.scrollWidth<=width+2);
+                  assert.ok(layout.images.every(i=>i.loaded&&i.alt&&i.width>0&&i.height>0&&Math.abs(i.width/i.height-i.ratio)<0.06));
+                  for(const [index,card] of (await gallery.locator('article.card').all()).entries()){
+                    if(await card.locator('img').count()) await card.screenshot({path:'evidence/'+device+'-'+path+'-card-'+index+'.png',animations:'disabled',timeout:20000});
+                  }
+                  results.push({device,path,layout,pass:true});console.log(JSON.stringify({device,path,images:layout.images.length,viewport:width,pass:true}));
+                }
+                await c.close();
+              }
+              const c=await browser.newContext();
+              await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+              const p=await c.newPage();
+              for(const kind of ['engineering','library','investor']){
+                const r=await p.goto('https://trinitycontinuum.com/gold-request.html?package='+kind,{waitUntil:'domcontentloaded'});
+                const main=p.locator('main');
+                assert.equal(r.status(),200);
+                assert.ok((await main.innerText()).includes('No documents are released automatically.'));
+                assert.ok(await p.locator('#gold-request-form').isVisible());
+                assert.equal(await main.locator('a[href*="drive.google.com"],a[href*="docs.google.com"],iframe,embed,object,a[href$=".pdf"]').count(),0);
+                results.push({gateway:kind,requestOnly:true,pass:true});
+                console.log(JSON.stringify({gateway:kind,requestOnly:true,pass:true}));
+              }
+              await c.close();
+            }finally{
+              fs.writeFileSync('evidence/results.json',JSON.stringify(results,null,2));
+              await browser.close();
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-gallery-render-evidence
+          path: evidence/
+          retention-days: 3
