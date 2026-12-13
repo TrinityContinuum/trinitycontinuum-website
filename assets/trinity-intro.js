@@ -1,4 +1,4 @@
-/* Trinity Continuum cinematic homepage introduction, REV F */
+/* Trinity Continuum cinematic homepage introduction, REV G */
 (() => {
   'use strict';
 
@@ -34,14 +34,16 @@
         id="trinity-intro-video"
         playsinline
         preload="auto"
+        poster="assets/trinity-vision01-current-poster.png"
         aria-label="Trinity Continuum current eight-trailer introduction"
         src="assets/trinity-vision01-current.mp4"
       ><track kind="captions" src="assets/trinity-vision01-current.vtt" srclang="en" label="English"></video>
 
       <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six utility-core trailers + BFS + data center. Conceptual development configuration; not a certified installation.</div>
+      <div class="trinity-intro-play" hidden><button id="trinity-intro-play" type="button">▶ Play introductory video</button></div>
       <div class="trinity-intro-actions">
         <button id="trinity-intro-sound" type="button" hidden>
-          Restart with Sound
+          Play introductory video with sound
         </button>
         <button id="trinity-intro-fullscreen" type="button">
           Enter Fullscreen
@@ -118,6 +120,9 @@
         cursor: pointer;
       }
 
+      .trinity-intro-play{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:3}
+      .trinity-intro-play[hidden]{display:none}
+      .trinity-intro-play button{pointer-events:auto;background:#07111eee;color:#fff;border:2px solid #d9b977;border-radius:10px;padding:18px 24px;font:700 clamp(16px,3vw,22px) system-ui,sans-serif;cursor:pointer}
       .trinity-intro-actions button:hover {
         background: #18334e;
       }
@@ -137,6 +142,8 @@
 
     const video = root.querySelector('#trinity-intro-video');
     const sound = root.querySelector('#trinity-intro-sound');
+    const play = root.querySelector('#trinity-intro-play');
+    const playPanel = play.parentElement;
     const fullscreen = root.querySelector('#trinity-intro-fullscreen');
     const skip = root.querySelector('#trinity-intro-skip');
 
@@ -181,6 +188,9 @@
     });
     skip.focus();
     video.addEventListener('ended', close);
+    video.addEventListener('playing',()=>{playPanel.hidden=true;});
+    video.addEventListener('pause',()=>{if(!closed&&!video.ended&&!video.error)playPanel.hidden=false;});
+    play.addEventListener('click',async()=>{if(closed||video.error)return;video.muted=false;try{await video.play();sound.hidden=true;playPanel.hidden=true;}catch(_){playPanel.hidden=false;}});
 
     fullscreen.addEventListener('click', async () => {
       try {
@@ -207,6 +217,7 @@
     video.addEventListener('error', () => {
       if (closed) return;
       sound.hidden = false;
+      playPanel.hidden=true;
       sound.textContent = 'Video unavailable: Skip Intro';
       sound.onclick = close;
     });
@@ -222,7 +233,7 @@
         await video.play();
         sound.hidden = true;
       } catch (error) {
-        sound.textContent = 'Play with Sound';
+        sound.textContent = 'Play introductory video with sound';
         sound.hidden = false;
       }
     });
@@ -242,12 +253,14 @@
           await video.play();
         } catch (mutedError) {
           if (closed || video.error) return;
-          sound.textContent = 'Play with Sound';
+          sound.textContent = 'Play introductory video with sound';
+          playPanel.hidden=false;
         }
       }
     };
 
     start();
+    setTimeout(()=>{if(!closed&&!video.error&&video.paused)playPanel.hidden=false;},1800);
   };
 
   if (document.readyState === 'loading') {

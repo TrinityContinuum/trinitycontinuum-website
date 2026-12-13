@@ -363,3 +363,17 @@ test('explicit intro replay works after completion and internal navigation witho
   await page.goto(base+'/index.html?view=site');
   await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
 });
+
+test('intro shows a visual poster and manual play control when autoplay is blocked',async({page})=>{
+  await page.addInitScript(()=>{const actual=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__permitIntroPlay)return Promise.reject(new DOMException('Autoplay blocked','NotAllowedError'));return actual.call(this);};});
+  await page.goto(base+'/index.html?view=intro');
+  const player=page.locator('#trinity-intro-video');
+  await expect(player).toBeVisible();
+  await expect(player).toHaveAttribute('poster','assets/trinity-vision01-current-poster.png');
+  const play=page.getByRole('button',{name:'▶ Play introductory video',exact:true});
+  await expect(play).toBeVisible();
+  await page.evaluate(()=>{window.__permitIntroPlay=true;});
+  await play.click();
+  await expect.poll(()=>player.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(0.1);
+  await expect.poll(()=>player.evaluate(v=>v.videoWidth),{timeout:10000}).toBeGreaterThan(0);
+});
