@@ -87,7 +87,7 @@ test('Jack opening film displays on home and continues to the full four-film pre
   const player = page.locator('#trinity-intro-video');
   await expect(player).toHaveAttribute('src', 'assets/TC-PR94-cinematic-candidate-REV04.mp4');
   await expect(modal.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
-  await expect(modal.getByRole('note')).toContainText('six-trailer utility core');
+  await expect(modal.getByRole('note')).toContainText('Six-trailer utility core');
   await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
   await expect.poll(() => player.evaluate(v => v.currentTime), { timeout: 20000 }).toBeGreaterThan(0.1);
   await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeGreaterThan(30);
