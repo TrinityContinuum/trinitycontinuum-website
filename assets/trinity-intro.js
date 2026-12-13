@@ -1,25 +1,27 @@
-/* Trinity Continuum cinematic homepage introduction, REV E */
+/* Trinity Continuum cinematic homepage introduction, REV F */
 (() => {
   'use strict';
 
   const startIntro = () => {
     if (document.body.dataset.page !== 'index') return;
-    // Visitors continuing from the film presentation should reach the website directly.
-    if (new URLSearchParams(window.location.search).get('view') === 'site') return;
+    const view = new URLSearchParams(window.location.search).get('view');
+    if (view === 'site') return;
+    const replay = view === 'intro';
     if (document.getElementById('trinity-film-intro')) return;
 
-    // Do not restart the intro when the visitor navigates Back/Forward or returns from a Trinity page.
+    // History navigation must not trap visitors in the introduction.
     const navigation = performance.getEntriesByType?.('navigation')?.[0];
     if (navigation?.type === 'back_forward') return;
-    try {
-      if (document.referrer && new URL(document.referrer).origin === window.location.origin) return;
-    } catch (_) { /* Invalid referrer: continue with the normal introductory flow. */ }
-    try {
-      if (sessionStorage.getItem('trinity_intro_completed_v1') === '1') return;
-    } catch (_) { /* Storage disabled: navigation-type guard still applies. */ }
-
-    // Respect reduced-motion preferences: the website remains immediately usable.
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    // A deliberate replay link overrides the completed-session and internal-referrer guards.
+    if (!replay) {
+      try {
+        if (document.referrer && new URL(document.referrer).origin === window.location.origin) return;
+      } catch (_) {}
+      try {
+        if (sessionStorage.getItem('trinity_intro_completed_v1') === '1') return;
+      } catch (_) {}
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    }
 
     const root = document.createElement('div');
     root.id = 'trinity-film-intro';

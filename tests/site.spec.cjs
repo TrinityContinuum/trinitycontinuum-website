@@ -346,3 +346,20 @@ for (const [label, viewport] of [['desktop', {width:1440,height:900}],['mobile',
     }),{timeout:10000}).toBeLessThanOrEqual(24);
   });
 }
+
+test('explicit intro replay works after completion and internal navigation without trapping Back', async ({page}) => {
+  await page.goto(base+'/index.html');
+  await expect(page.locator('#trinity-film-intro')).toBeVisible();
+  await page.getByRole('button',{name:/Skip Intro/i}).click();
+  await expect(page).toHaveURL(/film-presentations\.html$/);
+  await page.getByRole('link',{name:'Replay introductory video',exact:true}).click();
+  await expect(page).toHaveURL(/index\.html\?view=intro$/);
+  await expect(page.locator('#trinity-film-intro')).toBeVisible();
+  await expect(page.locator('#trinity-intro-video')).toHaveAttribute('src','assets/trinity-vision01-current.mp4');
+  await page.getByRole('button',{name:/Skip Intro/i}).click();
+  await expect(page).toHaveURL(/film-presentations\.html$/);
+  await page.goBack();
+  await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
+  await page.goto(base+'/index.html?view=site');
+  await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
+});
