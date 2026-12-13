@@ -1,0 +1,79 @@
+name: Public desktop and mobile acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/public-visitor-acceptance.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-visitor-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Read-only live visitor checks and screenshots
+        shell: bash
+        run: |
+          mkdir -p visitor-evidence
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          const base='https://trinitycontinuum.com';
+          const routes=fs.readdirSync('.').filter(x=>x.endsWith('.html')&&x!=='404.html').sort();
+          const results=[];
+          (async()=>{
+            if(routes.length!==40) throw Error('Expected 40 ordinary HTML pages, found '+routes.length);
+            const browser=await chromium.launch({headless:true});
+            for(const [label,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+              const context=await browser.newContext({viewport:{width,height},isMobile:label==='mobile',hasTouch:label==='mobile'});
+              // Read-only: do not send forms, reserve appointments, or authenticate.
+              await context.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+              const page=await context.newPage();
+              for(const route of routes){
+                const record={route,viewport:label};
+                try{
+                  const response=await page.goto(base+'/'+route,{waitUntil:'domcontentloaded',timeout:25000});
+                  record.status=response?.status();
+                  await page.locator('h1').first().waitFor({state:'visible',timeout:8000});
+                  record.h1=await page.locator('h1').first().innerText();
+                  record.layout=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,headingCount:document.querySelectorAll('h1').length,brokenLoadedImages:[...document.images].filter(i=>i.complete&&i.naturalWidth===0&&i.currentSrc).map(i=>i.getAttribute('src'))}));
+                  await page.screenshot({path:'visitor-evidence/'+label+'-'+route+'.png',timeout:15000,animations:'disabled'});
+                  record.pass=record.status===200&&record.layout.headingCount===1&&record.layout.document<=record.layout.viewport+2&&record.layout.brokenLoadedImages.length===0;
+                }catch(e){record.pass=false;record.error=String(e).slice(0,400);}
+                results.push(record);
+                console.log(JSON.stringify(record));
+              }
+              await context.close();
+            }
+            const context=await browser.newContext();
+            const page=await context.newPage();
+            const missing=await page.goto(base+'/nonexistent-acceptance-check-20261213.html',{waitUntil:'domcontentloaded'});
+            const errorPage={status:missing?.status(),home:await page.locator('a[href="index.html"],a[href="/"],a[href="./"]').count(),contact:await page.locator('a[href="contact.html"],a[href="/contact.html"]').count()};
+            await page.screenshot({path:'visitor-evidence/error-page.png'});
+            const asset=await context.request.get(base+'/assets/sh685-control.png',{failOnStatusCode:false});
+            const assetStatus=asset.status();
+            const special={errorPage,removedAssetStatus:assetStatus};
+            console.log(JSON.stringify(special));
+            fs.writeFileSync('visitor-evidence/results.json',JSON.stringify({results,special},null,2));
+            console.log('VISITOR_CHECKS '+results.filter(x=>x.pass).length+'/'+results.length);
+            await browser.close();
+            if(results.some(x=>!x.pass)||errorPage.status!==404||!errorPage.home||!errorPage.contact||![404,410].includes(assetStatus)) process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - name: Preserve public screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-visitor-acceptance
+          path: visitor-evidence/
+          retention-days: 3
