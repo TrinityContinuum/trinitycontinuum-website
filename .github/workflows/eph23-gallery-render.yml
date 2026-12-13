@@ -1,7 +1,6 @@
 name: Public gallery render check
 on:
-  push:
-    branches: [eph23-public-gallery-render-check]
+  pull_request:
     paths: ['.github/workflows/eph23-gallery-render.yml']
 permissions:
   contents: read
