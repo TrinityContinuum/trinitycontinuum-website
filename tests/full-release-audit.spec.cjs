@@ -275,7 +275,7 @@ test('restricted-network visitor can skip unavailable intro and read local engin
   const localOrigin = new URL(BASE).origin;
   await page.route('**/*', route => {
     const u = new URL(route.request().url());
-    if (u.origin !== localOrigin || u.pathname.endsWith('/trinity-intro-captioned.mp4')) return route.abort('blockedbyclient');
+    if (u.origin !== localOrigin || u.pathname.endsWith('/TC-PR94-cinematic-candidate-REV04.mp4')) return route.abort('blockedbyclient');
     return route.continue();
   });
   await page.goto(BASE+'/index.html',{waitUntil:'domcontentloaded'});
