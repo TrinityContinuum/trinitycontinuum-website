@@ -11,60 +11,72 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 78ce93fd5b6d6f074fbe416052d5b89808ed7935
+          ref: 724a1b4c251b4ffeb28b9fa806083316bbffe71e
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium
-      - name: Final live gallery screenshots and public request forms
+      - name: Verify public replay and gallery entry
         run: |
           mkdir -p evidence
           node <<'JS'
           const {chromium}=require('playwright');
           const fs=require('fs');
+          const assert=require('node:assert/strict');
           const crypto=require('node:crypto');
           const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const host='https://trinitycontinuum.com/';
+          const rev='724a1b4c251b4ffeb28b9fa806083316bbffe71e';
           (async()=>{
-            const b=await chromium.launch();
+            const browser=await chromium.launch();
             const results=[];
-            try {
+            try{
               for(const [device,width,height] of [['desktop',1440,900],['mobile',390,844]]){
-                const c=await b.newContext({viewport:{width,height},isMobile:device==='mobile',hasTouch:device==='mobile',deviceScaleFactor:1});
+                const c=await browser.newContext({viewport:{width,height},reducedMotion:'no-preference'});
                 await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
-                for(const [path,section] of [['product-development.html','#extended-platform-horizons'],['media.html','#horizons-gallery']]){
-                  const p=await c.newPage();
-                  const record={device,path,pass:false};
-                  try {
-                    const r=await p.goto('https://trinitycontinuum.com/'+path+'?release=78ce93fd5b6d6f074fbe416052d5b89808ed7935',{waitUntil:'domcontentloaded',timeout:20000});
-                    record.exact=r.status()===200&&hash(await r.body())===hash(fs.readFileSync(path));
-                    const decline=p.getByRole('button',{name:'Decline',exact:true});if(await decline.isVisible())await decline.click();
-                    const gallery=p.locator(section);await gallery.waitFor({state:'visible',timeout:10000});
-                    await gallery.evaluate(async el=>{await document.fonts.ready;await Promise.allSettled([...el.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))});
-                    record.layout=await gallery.evaluate(el=>({images:[...el.querySelectorAll('img')].map(i=>({src:i.getAttribute('src'),loaded:i.naturalWidth>0,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,ratio:i.naturalWidth/i.naturalHeight})),viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
-                    let i=0;for(const card of await gallery.locator('article.card').all()){if(await card.locator('img').count())await card.screenshot({path:'evidence/'+device+'-'+path+'-'+i+++'.png',animations:'disabled',timeout:15000});}
-                    record.pass=record.exact&&record.layout.images.length===10&&record.layout.scrollWidth<=record.layout.viewport+2&&record.layout.images.every(i=>i.loaded&&i.width>0&&i.height>0&&Math.abs(i.width/i.height-i.ratio)<0.06);
-                  }catch(e){record.error=e.message.slice(0,200)}
-                  results.push(record);console.log(JSON.stringify(record));await p.close();
-                }
+                const p=await c.newPage();
+                try{
+                  const r=await p.goto(host+'index.html?view=intro',{waitUntil:'domcontentloaded',timeout:30000});
+                  assert.equal(r.status(),200);assert.equal(hash(await r.body()),hash(fs.readFileSync('index.html')));
+                  await p.locator('#trinity-film-intro').waitFor({state:'visible',timeout:12000});
+                  const v=p.locator('#trinity-intro-video');
+                  assert.equal(await v.getAttribute('src'),'assets/trinity-vision01-current.mp4');
+                  await p.waitForFunction(()=>document.getElementById('trinity-intro-video')?.currentTime>0.1,{},{timeout:20000});
+                  await p.screenshot({path:'evidence/'+device+'-intro.png'});
+                  // Trigger the actual ended handler without waiting through the full film.
+                  await v.evaluate(el=>el.dispatchEvent(new Event('ended')));
+                  await p.waitForURL('**/film-presentations.html',{timeout:15000});
+                  const replay=p.getByRole('link',{name:'Replay introductory video',exact:true});
+                  await replay.click();
+                  await p.locator('#trinity-film-intro').waitFor({state:'visible',timeout:12000});
+                  await p.getByRole('button',{name:/Skip Intro/i}).click();
+                  await p.waitForURL('**/film-presentations.html',{timeout:15000});
+                  results.push({device,replay:true,progression:true,playback:true});
+                }catch(e){results.push({device,introError:e.message.slice(0,500)});}
+                try{
+                  const r=await p.goto(host+'media.html#horizons-gallery',{waitUntil:'domcontentloaded',timeout:30000});
+                  assert.equal(r.status(),200);assert.equal(hash(await r.body()),hash(fs.readFileSync('media.html')));
+                  await p.waitForFunction(()=>document.getElementById('media-count')?.textContent.includes('matching source entries'),{},{timeout:20000});
+                  await p.waitForFunction(()=>{const t=document.getElementById('horizons-gallery'),h=document.querySelector('.site-header');const gap=t.getBoundingClientRect().top-h.getBoundingClientRect().bottom;return gap>=0&&gap<=24;},{},{timeout:10000});
+                  const gap=await p.evaluate(()=>Math.round(document.getElementById('horizons-gallery').getBoundingClientRect().top-document.querySelector('.site-header').getBoundingClientRect().bottom));
+                  await p.screenshot({path:'evidence/'+device+'-gallery.png'});
+                  results.push({device,gallery:true,gap});
+                }catch(e){results.push({device,galleryError:e.message.slice(0,500)});}
                 await c.close();
               }
-              const c=await b.newContext();
-              await c.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
-              for(const kind of ['engineering','library','investor']){
-                const p=await c.newPage();const rec={gateway:kind,pass:false};
-                try{const r=await p.goto('https://trinitycontinuum.com/gold-request.html?package='+kind,{waitUntil:'domcontentloaded',timeout:15000});const main=p.locator('main');rec.pass=r.status()===200&&(await main.innerText({timeout:5000})).includes('No documents are released automatically.')&&await p.locator('#gold-request-form').isVisible()&&await main.locator('a[href*="drive.google.com"],a[href*="docs.google.com"],iframe,embed,object,a[href$=".pdf"]').count()===0;}catch(e){rec.error=e.message.slice(0,200)}
-                results.push(rec);console.log(JSON.stringify(rec));await p.close();
-              }
-              await c.close();
-            } finally {fs.writeFileSync('evidence/results.json',JSON.stringify(results,null,2));await b.close();}
-            if(results.length!==7||results.some(x=>!x.pass))process.exitCode=1;
+            }finally{
+              fs.writeFileSync('evidence/results.json',JSON.stringify(results,null,2));
+              console.log(JSON.stringify(results));
+              await browser.close();
+            }
+            if(results.length!==4||results.some(r=>r.introError||r.galleryError))process.exitCode=1;
           })().catch(e=>{console.error(e.message);process.exitCode=1});
           JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: eph26-live-gallery-screenshots
+          name: pr92-live-navigation
           path: evidence/
           retention-days: 3
