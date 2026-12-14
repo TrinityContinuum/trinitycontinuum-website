@@ -48,7 +48,7 @@ test("homepage video, skip route, four films and site return remain connected",a
  await page.emulateMedia({reducedMotion:"no-preference"});
  await page.goto(base+"/index.html",{waitUntil:"domcontentloaded"});
  await expect(page.locator("#trinity-film-intro")).toBeVisible();
- await expect(page.locator("#trinity-intro-video")).toHaveAttribute("src","assets/TC-cinematic-opening-REV05.mp4");
+ await expect(page.locator("#trinity-intro-video")).toHaveAttribute("src","assets/TC-cinematic-opening-REV06.mp4");
  await page.screenshot({path:path.join(capture,"homepage-intro-desktop.png"),fullPage:false,animations:"disabled"});
  await page.getByRole("button",{name:/Skip Intro/i}).click();
  await expect(page).toHaveURL(/film-presentations\.html$/);
@@ -128,7 +128,7 @@ test("live public deployment follows Jack intro into actual presentation",async(
  const r=await page.goto("https://trinitycontinuum.com/index.html?site_audit=20261122",{waitUntil:"domcontentloaded",timeout:30000});
  expect(r.status()).toBe(200);
  await expect(page.locator("#trinity-film-intro")).toBeVisible({timeout:12000});
- await expect(page.locator("#trinity-intro-video")).toHaveAttribute("src","assets/TC-cinematic-opening-REV05.mp4");
+ await expect(page.locator("#trinity-intro-video")).toHaveAttribute("src","assets/TC-cinematic-opening-REV06.mp4");
  await page.screenshot({path:path.join(capture,"live-intro.png"),fullPage:false,animations:"disabled"});
  await page.getByRole("button",{name:/Skip Intro/i}).click();
  await expect(page).toHaveURL(/trinitycontinuum\.com\/film-presentations\.html$/,{timeout:15000});

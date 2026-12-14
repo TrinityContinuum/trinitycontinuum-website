@@ -1,0 +1,32 @@
+name: REV06 approved opening one-time binary transfer
+on:
+  push:
+    branches:
+      - fix/shorten-cinematic-ending-rev05-20261213
+    paths:
+      - .github/workflows/rev06-one-time-binary-transfer.yml
+permissions:
+  contents: write
+jobs:
+  transfer:
+    if: github.repository == 'TrinityContinuum/trinitycontinuum-website' && github.ref == 'refs/heads/fix/shorten-cinematic-ending-rev05-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage management-approved consistent-narrator film
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=assets/TC-cinematic-opening-REV06.mp4
+          curl --fail --silent --show-error --location --max-time 90 'https://resource2.heygen.ai/video/bfea2720844b4cf794f6e47106e8ba6a/original.mp4' -o "$out"
+          test "$(wc -c < "$out")" -eq 9553332
+          echo "cdf4e48fb8fdba17f589e234019dabbaaadd549d079d72f94297b98fd46fb55c  $out" | sha256sum -c -
+          test -s assets/TC-cinematic-opening-REV05.mp4
+          test -s assets/TC-PR94-cinematic-candidate-REV04.mp4
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$out"
+          git rm .github/workflows/rev06-one-time-binary-transfer.yml
+          git commit -m 'Stage exact approved REV06 and remove one-time transfer workflow'
+          git push origin HEAD:fix/shorten-cinematic-ending-rev05-20261213
