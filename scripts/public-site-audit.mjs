@@ -2,10 +2,12 @@
 // Does not submit forms, call admin endpoints, create bookings, or send mail.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 
 const ORIGIN="https://trinitycontinuum.com";
 const all=fs.readdirSync(".").filter(n=>/^[a-z0-9-]+\.html$/i.test(n)).sort();
 const findings=[],pages=[],publicChecks=[];
+const imagePaths=new Set();
 const known=new Set([...all,...fs.readdirSync("assets").map(x=>"assets/"+x),...fs.readdirSync("tools").map(x=>"tools/"+x),"sitemap.xml","robots.txt","CNAME"]);
 const check=(level,code,page,detail)=>findings.push({level,code,page,detail});
 function attrs(tag){
@@ -44,6 +46,7 @@ for(const filename of all){
    const target=raw.startsWith("/")?raw.slice(1):path.posix.normalize(path.posix.join(path.posix.dirname(filename),raw));
    const targetFile=!target?"index.html":target.endsWith("/")?target+"index.html":target;
    local.push({kind,ref:u,target:targetFile});
+   if(kind==="img"||prop==="poster")imagePaths.add(targetFile);
    if(!known.has(targetFile)&&!fs.existsSync(targetFile)){
     check("error","missing_local_target",filename,kind+": "+u+" => "+targetFile);
     broken.push(u);
@@ -76,28 +79,57 @@ async function http(url,method="GET"){
 }
 // Check every existing HTML page actually responds; 6 at a time to respect host.
 for(let i=0;i<all.length;i+=6){
- const batch=await Promise.all(all.slice(i,i+6).map(async p=>({page:p,result:await http(ORIGIN+"/"+p+"?audit=20261122")})));
+ const batch=await Promise.all(all.slice(i,i+6).map(async p=>({page:p,result:await http(ORIGIN+"/"+p+"?audit="+encodeURIComponent(process.env.GITHUB_SHA||"current"))})));
  for(const x of batch){
   publicChecks.push(x);
   if(x.result.error||x.result.code!==200)check("error","public_html_failure",x.page,JSON.stringify(x.result));
+  else if(!x.result.length)check("error","empty_public_html",x.page,"HTTP 200 with empty body");
   else if(!/html/i.test(x.result.contentType))check("warn","wrong_html_mime",x.page,x.result.contentType);
  }
 }
-for(const p of ["assets/trinity-intro.js","assets/trinity-intro-captioned.mp4","assets/style.css","assets/gallery-six-trailer-storyboard.svg","assets/gallery-factory-layout.svg","assets/gallery-manufacturing-blueprint.svg","assets/gallery-manufacturing-overview.svg","assets/gallery-deployment.svg","assets/sh685-control.png","sitemap.xml","robots.txt"]){
+for(const p of ["assets/trinity-intro.js","assets/trinity-intro-captioned.mp4","assets/style.css","assets/gallery-six-trailer-storyboard.svg","assets/gallery-factory-layout.svg","assets/gallery-manufacturing-blueprint.svg","assets/gallery-manufacturing-overview.svg","assets/gallery-deployment.svg","assets/TC-cinematic-opening-REV06.mp4","sitemap.xml","robots.txt"]){
  const res=await http(ORIGIN+"/"+p,"HEAD");
  publicChecks.push({page:p,method:"HEAD",result:res});
  if(res.error||res.code!==200)check("error","public_asset_failure",p,JSON.stringify(res));
 }
 const index=fs.readFileSync("index.html","utf8");
 const films=fs.readFileSync("film-presentations.html","utf8");
-if(!index.includes('src="assets/trinity-intro.js"'))check("error","intro_not_loaded","index.html","Original intro script not linked");
+if(!/src="assets\/trinity-intro\.js(?:\?[^" ]+)?"/.test(index))check("error","intro_not_loaded","index.html","Versioned intro script not linked");
 if(!fs.readFileSync("assets/trinity-intro.js","utf8").includes("window.location.assign('film-presentations.html')"))check("error","intro_route_missing","assets/trinity-intro.js","Expected on-ended route absent");
 const embeds=[...films.matchAll(/<iframe\b[^>]*src="(https:\/\/app\.heygen\.com\/embeds\/[^"]+)"/g)].map(z=>z[1]);
 if(embeds.length!==4)check("error","four_film_count","film-presentations.html","Present embeds="+embeds.length);
+// Verify the intentionally retired engineering asset remains inaccessible; never restore it.
+const protectedResult=await http(ORIGIN+"/assets/sh685-control.png","HEAD");
+if(protectedResult.code!==404&&protectedResult.code!==410)check("error","retired_asset_public","assets/sh685-control.png",JSON.stringify(protectedResult));
+// Independent byte-level verification of ALL public HTML and source-referenced artwork.
+// No external writes and no requests to restricted document gateways.
+const digest=b=>crypto.createHash("sha256").update(b).digest("hex");
+async function exactPublic(p){
+ const source=fs.readFileSync(p);
+ let last;
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const suffix=attempt?"?acceptance="+encodeURIComponent((process.env.GITHUB_SHA||"current")+"-"+attempt):"";
+   const res=await fetch(ORIGIN+"/"+p+suffix,{signal:AbortSignal.timeout(20000),redirect:"follow",headers:{"Cache-Control":"no-cache","Accept-Encoding":"identity","User-Agent":"Trinity-Release-Acceptance/2.0"}});
+   const actual=Buffer.from(await res.arrayBuffer());
+   last={path:p,status:res.status,bytes:actual.length,expectedBytes:source.length,exact:res.status===200&&actual.length>0&&actual.equals(source),sha256:digest(actual),expectedSha256:digest(source)};
+   if(last.exact)return last;
+  }catch(e){last={path:p,exact:false,error:String(e)}}
+ }
+ return last;
+}
+const exactChecks=[];
+const publicFiles=[...new Set([...all,...imagePaths])].filter(p=>fs.existsSync(p)&&fs.statSync(p).isFile());
+for(let i=0;i<publicFiles.length;i+=6){
+ const results=await Promise.all(publicFiles.slice(i,i+6).map(exactPublic));
+ exactChecks.push(...results);
+ for(const x of results)if(!x.exact)check("error","public_body_mismatch",x.path,JSON.stringify(x));
+}
+console.log("EXACT PUBLIC BODY CHECK",JSON.stringify({html:all.length,artwork:imagePaths.size,total:exactChecks.length,passed:exactChecks.filter(x=>x.exact).length,failed:exactChecks.filter(x=>!x.exact)}));
 const report={
  timestamp:new Date().toISOString(),origin:ORIGIN,
  summary:{htmlPages:all.length,publicHtmlPass:publicChecks.filter(x=>x.page.endsWith(".html")&&x.result.code===200).length,publicAssetsPass:publicChecks.filter(x=>x.method==="HEAD"&&x.result.code===200).length,embedCount:embeds.length,errors:findings.filter(x=>x.level==="error").length,warnings:findings.filter(x=>x.level==="warn").length},
- pages,publicChecks,findings,
+ pages,publicChecks,exactChecks,protectedResult,findings,
  scope:"GET/HEAD public routes only; does NOT verify submission/notification, private Drive permissions, speaker intelligibility, CRM or actual owner calendar bookings."
 };
 fs.mkdirSync("audit-output",{recursive:true});
