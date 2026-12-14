@@ -64,13 +64,15 @@ test('homepage and publications local links and assets resolve', async ({ reques
 
 test('Jack opening film displays on home and continues to the full four-film presentation', async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const videoResponse = await request.get(base + '/assets/TC-PR94-cinematic-candidate-REV04.mp4');
-  expect(videoResponse.status(), 'approved REV04 intro film must be published').toBe(200);
+  const videoResponse = await request.get(base + '/assets/TC-cinematic-opening-REV06.mp4');
+  expect(videoResponse.status(), 'approved REV06 intro film must be published').toBe(200);
   expect(videoResponse.headers()['content-type']).toContain('video/mp4');
   const approvedBytes = await videoResponse.body();
-  expect(approvedBytes.length).toBe(11444690);
-  expect(require('node:crypto').createHash('sha256').update(approvedBytes).digest('hex')).toBe('f6b302a21dc2b2113abc342a49d6c26a7e4c8bb1f8cdf236a7e2618fdc64a558');
+  expect(approvedBytes.length).toBe(9553332);
+  expect(require('node:crypto').createHash('sha256').update(approvedBytes).digest('hex')).toBe('cdf4e48fb8fdba17f589e234019dabbaaadd549d079d72f94297b98fd46fb55c');
   expect((await request.get(base + '/assets/trinity-intro-captioned.mp4')).status()).toBe(200);
+  expect((await request.get(base + '/assets/TC-PR94-cinematic-candidate-REV04.mp4')).status()).toBe(200);
+  expect((await request.get(base + '/assets/TC-cinematic-opening-REV05.mp4')).status()).toBe(200);
   await page.goto(base + '/index.html');
   const modal = page.getByRole('dialog', { name: /Trinity Continuum introduction film/i });
   await expect(modal).toBeVisible({ timeout: 10000 });
@@ -85,15 +87,15 @@ test('Jack opening film displays on home and continues to the full four-film pre
   expect(narration).toContain('one blow fill seal packaging trailer');
   expect(narration).toContain('one modular data center trailer');
   const player = page.locator('#trinity-intro-video');
-  await expect(player).toHaveAttribute('src', 'assets/TC-PR94-cinematic-candidate-REV04.mp4');
+  await expect(player).toHaveAttribute('src', 'assets/TC-cinematic-opening-REV06.mp4');
   await expect(modal.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
   await expect(modal.getByRole('note')).toContainText('Six-trailer utility core');
   await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
   await expect.poll(() => player.evaluate(v => v.currentTime), { timeout: 20000 }).toBeGreaterThan(0.1);
-  await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeGreaterThan(30);
+  await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeCloseTo(101.600, 2);
   expect(await player.evaluate(v => v.error)).toBeNull();
-  await player.evaluate(video => video.dispatchEvent(new Event('ended')));
-  await expect(page).toHaveURL(/film-presentations\.html$/, { timeout: 10000 });
+  await player.evaluate(async video => { video.muted = true; video.playbackRate = 16; await video.play(); });
+  await expect(page).toHaveURL(/film-presentations\.html$/, { timeout: 20000 });
   await expect(page.locator('iframe[src*="app.heygen.com/embeds/"]')).toHaveCount(4);
   await expect(page.getByRole('link', { name: /Home/i }).first()).toHaveAttribute('href','full-site.html');
 });
@@ -114,14 +116,15 @@ for (const [label, viewport] of [['desktop',{width:1440,height:900}],['mobile',{
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.goto(base+'/index.html');
     const player = page.locator('#trinity-intro-video');
-    await expect(player).toHaveAttribute('src','assets/TC-PR94-cinematic-candidate-REV04.mp4');
+    await expect(player).toHaveAttribute('src','assets/TC-cinematic-opening-REV06.mp4');
     await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
     await expect.poll(() => player.evaluate(v => v.currentTime), {timeout:20000}).toBeGreaterThan(0.1);
-    await expect.poll(() => player.evaluate(v => v.duration), {timeout:10000}).toBeCloseTo(120.600,0);
+    await expect.poll(() => player.evaluate(v => v.duration), {timeout:10000}).toBeCloseTo(101.600,2);
     expect(await player.evaluate(v => v.error)).toBeNull();
     await expect(page.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
-    await page.getByRole('button',{name:/Skip Intro/i}).click();
-    await expect(page).toHaveURL(/film-presentations\.html$/);
+    // Exercise the actual native ended event at the eight-trailer conclusion on both viewports.
+    await player.evaluate(async video => { video.muted = true; video.playbackRate = 16; await video.play(); });
+    await expect(page).toHaveURL(/film-presentations\.html$/, {timeout:20000});
     await page.goBack();
     await expect(page).toHaveURL(/index\.html$/);
     await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
@@ -367,7 +370,7 @@ test('explicit intro replay works after completion and internal navigation witho
   await page.getByRole('link',{name:'Replay introductory video',exact:true}).click();
   await expect(page).toHaveURL(/index\.html\?view=intro$/);
   await expect(page.locator('#trinity-film-intro')).toBeVisible();
-  await expect(page.locator('#trinity-intro-video')).toHaveAttribute('src','assets/TC-PR94-cinematic-candidate-REV04.mp4');
+  await expect(page.locator('#trinity-intro-video')).toHaveAttribute('src','assets/TC-cinematic-opening-REV06.mp4');
   await page.getByRole('button',{name:/Skip Intro/i}).click();
   await expect(page).toHaveURL(/film-presentations\.html$/);
   await page.goBack();

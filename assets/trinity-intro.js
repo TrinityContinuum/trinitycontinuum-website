@@ -1,4 +1,4 @@
-/* Trinity Continuum cinematic homepage introduction, REV H */
+/* Trinity Continuum cinematic homepage introduction, REV J */
 (() => {
   'use strict';
 
@@ -35,7 +35,7 @@
         playsinline
         preload="auto"
         aria-label="Trinity Continuum approved eight-trailer cinematic introduction"
-        src="assets/TC-PR94-cinematic-candidate-REV04.mp4"
+        src="assets/TC-cinematic-opening-REV06.mp4"
       ></video>
 
       <div class="trinity-intro-context" role="note"><strong>Current Texas flagship: eight trailers</strong><br>Six-trailer utility core, BFS packaging and a data-center trailer. Conceptual development; not a certified installation.</div>
