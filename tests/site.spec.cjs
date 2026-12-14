@@ -92,7 +92,7 @@ test('Jack opening film displays on home and continues to the full four-film pre
   await expect(modal.getByRole('note')).toContainText('Six-trailer utility core');
   await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
   await expect.poll(() => player.evaluate(v => v.currentTime), { timeout: 20000 }).toBeGreaterThan(0.1);
-  await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeGreaterThan(30);
+  await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeCloseTo(101.600, 2);
   expect(await player.evaluate(v => v.error)).toBeNull();
   await player.evaluate(async video => { video.muted = true; video.currentTime = video.duration - 0.5; await video.play(); });
   await expect(page).toHaveURL(/film-presentations\.html$/, { timeout: 10000 });
@@ -119,10 +119,11 @@ for (const [label, viewport] of [['desktop',{width:1440,height:900}],['mobile',{
     await expect(player).toHaveAttribute('src','assets/TC-cinematic-opening-REV06.mp4');
     await player.evaluate(v => { v.muted = true; v.play().catch(() => {}); });
     await expect.poll(() => player.evaluate(v => v.currentTime), {timeout:20000}).toBeGreaterThan(0.1);
-    await expect.poll(() => player.evaluate(v => v.duration), {timeout:10000}).toBeCloseTo(101.600,0);
+    await expect.poll(() => player.evaluate(v => v.duration), {timeout:10000}).toBeCloseTo(101.600,2);
     expect(await player.evaluate(v => v.error)).toBeNull();
     await expect(page.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
-    await page.getByRole('button',{name:/Skip Intro/i}).click();
+    // Exercise the actual native ended event at the eight-trailer conclusion on both viewports.
+    await player.evaluate(async video => { video.muted = true; video.currentTime = video.duration - 0.5; await video.play(); });
     await expect(page).toHaveURL(/film-presentations\.html$/);
     await page.goBack();
     await expect(page).toHaveURL(/index\.html$/);
