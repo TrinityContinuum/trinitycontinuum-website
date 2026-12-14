@@ -94,8 +94,8 @@ test('Jack opening film displays on home and continues to the full four-film pre
   await expect.poll(() => player.evaluate(v => v.currentTime), { timeout: 20000 }).toBeGreaterThan(0.1);
   await expect.poll(() => player.evaluate(v => v.duration), { timeout: 10000 }).toBeCloseTo(101.600, 2);
   expect(await player.evaluate(v => v.error)).toBeNull();
-  await player.evaluate(async video => { video.muted = true; video.currentTime = video.duration - 0.5; await video.play(); });
-  await expect(page).toHaveURL(/film-presentations\.html$/, { timeout: 10000 });
+  await player.evaluate(async video => { video.muted = true; video.playbackRate = 16; await video.play(); });
+  await expect(page).toHaveURL(/film-presentations\.html$/, { timeout: 20000 });
   await expect(page.locator('iframe[src*="app.heygen.com/embeds/"]')).toHaveCount(4);
   await expect(page.getByRole('link', { name: /Home/i }).first()).toHaveAttribute('href','full-site.html');
 });
@@ -123,8 +123,8 @@ for (const [label, viewport] of [['desktop',{width:1440,height:900}],['mobile',{
     expect(await player.evaluate(v => v.error)).toBeNull();
     await expect(page.getByRole('note')).toContainText('Current Texas flagship: eight trailers');
     // Exercise the actual native ended event at the eight-trailer conclusion on both viewports.
-    await player.evaluate(async video => { video.muted = true; video.currentTime = video.duration - 0.5; await video.play(); });
-    await expect(page).toHaveURL(/film-presentations\.html$/);
+    await player.evaluate(async video => { video.muted = true; video.playbackRate = 16; await video.play(); });
+    await expect(page).toHaveURL(/film-presentations\.html$/, {timeout:20000});
     await page.goBack();
     await expect(page).toHaveURL(/index\.html$/);
     await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
