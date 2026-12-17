@@ -23,3 +23,15 @@ await test('unverified',true,{...valid,status:'awaiting_verified_data'},unavaila
 for(const [name,patch] of [['null',{sessions:null}],['negative',{sessions:-1}],['fraction',{sessions:1.5}],['wrong metric',{metric:'page views'}],['bad date',{start:'2026-11-31'}],['reversed',{start:'2026-12-17'}],['future',{end:'2999-01-01'}]])await test(name,true,{...valid,...patch},unavailable);
 for(const mode of ['network','http','json'])await test(mode,true,valid,unavailable,mode);
 console.log('15 counter cases passed; synthetic fixtures only.');
+
+import { readdirSync } from 'node:fs';
+const pages=readdirSync('.').filter(p=>p.endsWith('.html')&&p!=='404.html');
+const gaps=[];
+for(const page of pages){
+ const html=readFileSync(page,'utf8');
+ const footer=/<footer\b/i.test(html);
+ const site=/<script\b[^>]*src=["'](?:\.\/)?assets\/site\.js(?:\?[^"']*)?["']/i.test(html);
+ const config=/<script\b[^>]*src=["'](?:\.\/)?assets\/config\.js(?:\?[^"']*)?["']/i.test(html);
+ if(!footer||!site||!config)gaps.push({page,footer,site,config});
+}
+console.log('FOOTER COVERAGE '+JSON.stringify({total:pages.length,covered:pages.length-gaps.length,gaps}));
