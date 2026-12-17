@@ -157,6 +157,11 @@
       summary.textContent = trailer.role;
       image.src = 'assets/trailer-walkthrough-' + trailer.number + '.svg';
       image.alt = 'Expanded conceptual illustration of topic ' + trailer.number + ': ' + trailer.title;
+      const concepts={"01":["assets/visuals/trinity-feedwater-concept.svg","AI-generated feedwater preparation concept. Presentation topic only, not a physical trailer assignment."],"04":["assets/visuals/trinity-thermal-concept.svg","AI-generated illustrative thermal-management equipment; not a depiction of the secondary turbo-stage configuration."],"05":["assets/visuals/trinity-polishing-concept.svg","AI-generated water finishing illustration only. The primary schematic describes vacuum distillation; the artwork is not a vacuum-distillation layout."],"06":["assets/visuals/trinity-storage-concept.svg","AI-generated product-water storage illustration. Presentation topic only, not a physical trailer assignment."],"07":["assets/visuals/trinity-bfs-trailer-concept.png","AI-generated BFS packaging development concept; equipment fit, capacity, and regulatory qualification remain subject to verification."],"08":["assets/visuals/trinity-data-center-trailer-concept.png","AI-generated data-center and mission-support concept; installed equipment and computing capacity are not verified."]};
+      const fig=document.getElementById('trailer-concept-figure');
+      const art=document.getElementById('trailer-concept-art');
+      const cap=document.getElementById('trailer-concept-caption');
+      if(fig&&art&&cap){const concept=concepts[trailer.number];fig.hidden=!concept;if(concept){art.src=concept[0];art.alt='Trinity concept art: '+trailer.title;cap.textContent=concept[1];}else{art.removeAttribute('src');art.alt='';cap.textContent='';}}
       counter.textContent = 'Topic ' + (current + 1) + ' of ' + trailers.length;
       points.replaceChildren();
       for (const point of trailer.points) {

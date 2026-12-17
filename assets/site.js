@@ -67,13 +67,26 @@ const trinityModules={
   '7':['BFS trailer','Separate BFS extension within the current Texas development configuration. Functional interfaces and qualification remain subject to approved engineering.'],
   '8':['Data-center trailer','Separate data-center extension within the current Texas development configuration. Computing, utility interfaces and qualification remain subject to approved engineering.']
 };
+const trinityModuleVisuals=["assets/visuals/group-01.svg","assets/visuals/group-02.svg","assets/visuals/group-03.svg","assets/visuals/trinity-storage-concept.svg","assets/visuals/group-05.svg","assets/visuals/group-06.svg","assets/visuals/trinity-bfs-trailer-concept.png","assets/visuals/trinity-data-center-trailer-concept.png"];
+const trinityModuleCaptions=["Original functional schematic. Not a physical trailer assignment or fabrication drawing.","Original functional schematic. Not a physical trailer assignment or fabrication drawing.","Original functional schematic of vacuum-distillation principles; not a released equipment layout.","AI-generated illustration of product-water storage and distribution; not actual equipment or a physical group assignment.","Original functional schematic. Final control and auxiliary allocation is pending approved engineering.","Original functional schematic. Final control and auxiliary allocation is pending approved engineering.","AI-generated BFS packaging development concept; equipment fit, capacity, and regulatory qualification remain subject to verification.","AI-generated data-center and mission-support concept; installed equipment and computing capacity are not verified."];
 document.addEventListener('DOMContentLoaded',()=>{
  const detail=document.getElementById('module-detail');
- document.querySelectorAll('[data-module]').forEach(button=>button.addEventListener('click',()=>{
-   const id=button.dataset.module;const item=trinityModules[id];if(!item||!detail)return;
-   document.querySelectorAll('[data-module]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-   detail.replaceChildren();const h=document.createElement('h3');h.textContent=`Group ${id.padStart(2,'0')} · ${item[0]}`;const p=document.createElement('p');p.textContent=item[1];detail.append(h,p);
- }));
+ const controls=[...document.querySelectorAll('[data-module]')];
+ const hotspots=[...document.querySelectorAll('[data-module-hotspot]')];
+ function select(id){
+   const item=trinityModules[id];if(!item||!detail)return;
+   controls.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.module===id)));
+   hotspots.forEach(b=>b.dataset.active=String(b.dataset.moduleHotspot===id));
+   const h=document.createElement('h3');h.textContent='Group '+id.padStart(2,'0')+' · '+item[0];
+   const p=document.createElement('p');p.textContent=item[1];
+   const fig=document.createElement('figure');fig.className='module-visual';
+   const img=document.createElement('img');img.src=trinityModuleVisuals[Number(id)-1];img.alt='Trinity conceptual illustration: '+item[0];img.loading='lazy';img.decoding='async';
+   const caption=document.createElement('figcaption');caption.textContent=trinityModuleCaptions[Number(id)-1];
+   fig.append(img,caption);detail.replaceChildren(h,fig,p);
+ }
+ controls.forEach(b=>b.addEventListener('click',()=>select(b.dataset.module)));
+ hotspots.forEach(b=>b.addEventListener('click',()=>select(b.dataset.moduleHotspot)));
+ if(detail&&controls.length)select(controls.find(b=>b.getAttribute('aria-pressed')==='true')?.dataset.module||'1');
  const b=document.querySelector('[data-booking]');
  if(b&&!window.TRINITY_BOOKING_URL){b.hidden=true;}
 });
