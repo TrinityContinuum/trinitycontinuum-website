@@ -125,8 +125,8 @@ test('public Texas entry points distinguish the eight-trailer deployment from it
     await expect(page.locator('#platform')).toContainText('six-trailer utility core');
     await expect(page.locator('#platform')).toContainText('BFS');
     await expect(page.locator('#platform')).toContainText('data-center');
-    await expect(page.locator('#platform img')).toHaveAttribute('src',/eight-trailer-concept\.svg/);
-    await expect(page.locator('#platform img')).toHaveAttribute('alt',/six utility-core trailers plus BFS and data-center extensions/i);
+    await expect(page.locator('#platform .module-map > img')).toHaveAttribute('src',/eight-trailer-concept\.svg/);
+    await expect(page.locator('#platform .module-map > img')).toHaveAttribute('alt',/six utility-core trailers plus BFS and data-center extensions/i);
     const buttons=page.locator('#platform [data-module]');
     await expect(buttons).toHaveCount(8);
     for(let n=1;n<=8;n++){
@@ -135,6 +135,9 @@ test('public Texas entry points distinguish the eight-trailer deployment from it
       await page.keyboard.press('Enter');
       await expect(page.locator('#module-detail h3')).toContainText('Group '+String(n).padStart(2,'0'));
       await expect(button).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('#module-detail .module-visual img')).toHaveAttribute('src',/assets\/visuals\//);
+      await expect(page.locator('#module-detail .module-visual figcaption')).not.toBeEmpty();
+      await expect.poll(()=>page.locator('#module-detail .module-visual img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
       await expect(page.locator('#platform [aria-pressed="true"]')).toHaveCount(1);
     }
     await expect(page.locator('#module-detail h3')).toContainText('Data-center');
@@ -403,5 +406,22 @@ test('review-only customer pages and assets are excluded from this release', asy
    expect(fs.existsSync(path),path).toBe(false);
    const response=await request.get(BASE+'/'+path);
    expect(response.status(),path).toBe(404);
+ }
+});
+
+
+test('first-party visual platform hotspots work on desktop and mobile',async({page})=>{
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  for(const path of ['index.html?view=site','full-site.html','texas.html','technology.html','engineering-overview.html']){
+   await page.goto(BASE+'/'+path,{waitUntil:'domcontentloaded'});
+   const hotspots=page.locator('[data-module-hotspot]');await expect(hotspots).toHaveCount(8);
+   for(const n of [1,2,3,4,5,6,7,8]){
+    await hotspots.nth(n-1).click();
+    await expect(page.locator('#module-detail h3')).toContainText('Group '+String(n).padStart(2,'0'));
+    await expect(page.locator('[data-module="'+n+'"]')).toHaveAttribute('aria-pressed','true');
+    await expect.poll(()=>page.locator('#module-detail img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+   }
+  }
  }
 });
