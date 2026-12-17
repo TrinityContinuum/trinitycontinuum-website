@@ -31,7 +31,9 @@ for(const page of pages){
  const html=readFileSync(page,'utf8');
  const footer=/<footer\b/i.test(html);
  const site=/<script\b[^>]*src=["'](?:\.\/)?assets\/site\.js(?:\?[^"']*)?["']/i.test(html);
- const config=/<script\b[^>]*src=["'](?:\.\/)?assets\/config\.js(?:\?[^"']*)?["']/i.test(html);
+ const config=/<script\b[^>]*src=["'](?:\.\/)?assets\/(?:counter-)?config\.js(?:\?[^"']*)?["']/i.test(html);
  if(!footer||!site||!config)gaps.push({page,footer,site,config});
 }
 console.log('FOOTER COVERAGE '+JSON.stringify({total:pages.length,covered:pages.length-gaps.length,gaps}));
+
+assert.equal(gaps.length,0,JSON.stringify(gaps));
