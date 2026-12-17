@@ -94,3 +94,22 @@ document.addEventListener('DOMContentLoaded',()=>{
     skip.addEventListener('click',()=>main.focus());
   }
 });
+
+// Read-only aggregate visit counter. Never creates analytics events or cookies.
+// Disabled until management approves a verified, persisted GA4 snapshot.
+(function(){
+ if(window.TRINITY_VISIT_COUNTER_ENABLED!==true)return;
+ async function render(){
+  const footer=document.querySelector('footer');if(!footer)return;
+  const node=document.createElement('p');node.className='wrap muted';node.textContent='Verified website visits: temporarily unavailable';footer.append(node);
+  try{
+   const response=await fetch('/assets/verified-visits.json',{cache:'no-cache',credentials:'omit'});
+   if(!response.ok)throw Error('unavailable');
+   const d=await response.json();
+   const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+   if(d.status!=='verified'||d.metric!=='GA4 sessions'||!Number.isSafeInteger(d.sessions)||d.sessions<0||!validDate(d.start)||!validDate(d.end)||d.start>d.end||d.end>new Date().toISOString().slice(0,10))return;
+   node.textContent='Recorded website visits (GA4 sessions): '+d.sessions.toLocaleString('en-US')+' | '+d.start+' through '+d.end+' | Optional analytics; excludes unrecorded traffic.';
+  }catch(e){}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render);else render();
+})();

@@ -1,0 +1,20 @@
+name: Visitor counter acceptance
+on:
+  pull_request:
+    paths:
+      - 'assets/site.js'
+      - 'assets/config.js'
+      - 'assets/verified-visits.json'
+      - 'tests/visitor-counter.test.mjs'
+      - '.github/workflows/visitor-counter-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  counter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/visitor-counter.test.mjs
