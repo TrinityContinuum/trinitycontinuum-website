@@ -11,3 +11,6 @@ All 42 root HTML pages were examined at source level (41 ordinary routes and 404
 - Retained prior-release improvements: index, full-site, texas, technology, engineering-overview, energy, water, manufacturing, global, india, industries, communications, data-center-environment, film-presentations.
 - Retained as appropriate: cad, jscad, contact, meetings, privacy, documents, golden-library, media, product-development, water-inquiry, project-interest, open-group, gold-request, 404. Existing rich-media pages and task-focused forms, access routes, legal notice and CAD tools do not need redundant decoration.
 All newly placed existing assets were already publicly referenced. Inline diagrams are original editorial illustrations, not engineering drawings or evidence of actual deployment. No confidential IPO material, outside imagery, or controlled technical files added. Desktop/mobile browser acceptance required before release.
+
+## December 17 final concept artwork
+Original supplied AI-generated power/energy recovery and vacuum-distillation illustrations added as cropped SVG presentations. Provisional physical trailer numbers and footer claims are outside the displayed region. Public group 02 and 03 and film topics 03 and 05 use these concept visuals; original schematics remain in repository. No engineering allocation or verified performance is asserted.
