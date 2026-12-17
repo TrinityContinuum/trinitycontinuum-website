@@ -413,7 +413,7 @@ test('review-only customer pages and assets are excluded from this release', asy
 test('first-party visual platform hotspots work on desktop and mobile',async({page})=>{
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:900});
-  for(const path of ['index.html?view=site','full-site.html','texas.html','technology.html','engineering-overview.html']){
+  for(const path of ['index.html?view=site','full-site.html','texas.html','technology.html','engineering-overview.html','projects.html']){
    await page.goto(BASE+'/'+path,{waitUntil:'domcontentloaded'});
    const hotspots=page.locator('[data-module-hotspot]');await expect(hotspots).toHaveCount(8);
    for(const n of [1,2,3,4,5,6,7,8]){
@@ -422,6 +422,30 @@ test('first-party visual platform hotspots work on desktop and mobile',async({pa
     await expect(page.locator('[data-module="'+n+'"]')).toHaveAttribute('aria-pressed','true');
     await expect.poll(()=>page.locator('#module-detail img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
    }
+  }
+ }
+});
+
+test('sitewide first-party editorial visuals render without overflow on desktop and mobile',async({page})=>{
+ const imagePages=['about','engineering','investors','investor-packages','engineering-packages','films','publications'];
+ const diagramPages=['research','grid-water-resilience','community-data-center-checklist','rural-data-center-siting','resource-recovery','competitive-advantages'];
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  for(const name of [...imagePages,...diagramPages]){
+   await page.goto(BASE+'/'+name+'.html',{waitUntil:'domcontentloaded'});
+   const figure=page.locator('main .trinity-media .trinity-concept-figure').first();
+   await expect(figure).toBeVisible();
+   await figure.scrollIntoViewIfNeeded();
+   await expect(figure.locator('figcaption')).not.toBeEmpty();
+   if(imagePages.includes(name)){
+    const img=figure.locator('img');
+    await expect(img).toHaveAttribute('src',/^assets\//);
+    await expect(img).toHaveAttribute('alt',/.+/);
+    await expect.poll(()=>img.evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+   }else{
+    await expect(figure.locator('svg[role="img"]')).toHaveAttribute('aria-label',/.+/);
+   }
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),name+' '+width).toBe(true);
   }
  }
 });
