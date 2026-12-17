@@ -1,0 +1,93 @@
+name: PR103 live visual evidence
+on:
+  push:
+    branches: [visual-acceptance-103-20261217]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Capture exact public release on both viewports
+        run: |
+          mkdir -p visual-evidence
+          cat > capture.cjs <<'JS'
+          const { chromium }=require('playwright');
+          const fs=require('fs');
+          const crypto=require('crypto');
+          const host='https://trinitycontinuum.com';
+          const paths=fs.readdirSync('.').filter(p=>p.endsWith('.html')).sort();
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          (async()=>{
+            if(paths.length!==42)throw Error('Expected 42 root HTML pages, got '+paths.length);
+            const browser=await chromium.launch({headless:true});
+            const records=[];
+            for(const [device,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+              const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',deviceScaleFactor:1});
+              for(const path of paths){
+                const page=await context.newPage();
+                const problems=[];
+                page.on('pageerror',e=>problems.push(e.message));
+                const url=host+'/'+path+(path==='index.html'?'?view=site':'');
+                const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+                const exact=hash(await response.body())===hash(fs.readFileSync(path));
+                await page.evaluate(async()=>{
+                  const images=[...document.images].filter(i=>i.getAttribute('src'));
+                  for(const i of images)i.loading='eager';
+                  await Promise.race([Promise.allSettled(images.map(i=>i.decode())),new Promise(r=>setTimeout(r,8000))]);
+                  if(document.fonts)await document.fonts.ready;
+                });
+                const state=await page.evaluate(()=>({title:document.title,overflow:document.documentElement.scrollWidth>innerWidth+2,main:!!document.querySelector('main'),height:document.documentElement.scrollHeight,broken:[...document.images].filter(i=>i.getAttribute('src')&&i.complete&&!i.naturalWidth).map(i=>i.getAttribute('src'))}));
+                const base='visual-evidence/'+device+'-'+path.replace('.html','');
+                await page.screenshot({path:base+'-fold.png',animations:'disabled',timeout:30000});
+                await page.screenshot({path:base+'-full.png',fullPage:true,animations:'disabled',timeout:30000});
+                const row={device,path,status:response.status(),exact,...state,problems};
+                records.push(row);
+                console.log('VISUAL_RESULT '+JSON.stringify(row));
+                await page.close();
+              }
+              await context.close();
+            }
+            await browser.close();
+            fs.writeFileSync('visual-evidence/results.json',JSON.stringify(records,null,2));
+            if(records.some(x=>!x.exact||x.overflow||!x.main||x.broken.length||x.problems.length||(x.status!==200&&!(x.path==='404.html'&&x.status===404))))process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node capture.cjs
+      - name: Create contact sheets for inspection
+        if: always()
+        run: |
+          python -m pip install Pillow
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          import base64
+          p=Path('visual-evidence')
+          for device in ('desktop','mobile'):
+              files=sorted(p.glob(device+'-*-fold.png'))
+              for start in range(0,len(files),6):
+                  batch=files[start:start+6]
+                  w,h=(440,320) if device=='desktop' else (250,520)
+                  sheet=Image.new('RGB',(w*3,h*2),'#101c2a'); d=ImageDraw.Draw(sheet)
+                  for k,f in enumerate(batch):
+                      x,y=k%3*w,k//3*h
+                      d.text((x+8,y+5),f.stem,fill='white')
+                      im=Image.open(f).convert('RGB'); im.thumbnail((w-12,h-25))
+                      sheet.paste(im,(x+(w-im.width)//2,y+22))
+                  dest=p/f'{device}-sheet-{start//6+1}.jpg'
+                  sheet.save(dest,quality=75)
+                  print('VISUAL_SHEET '+dest.name+' '+base64.b64encode(dest.read_bytes()).decode())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PR103-live-visual-evidence
+          path: visual-evidence/
+          retention-days: 3
