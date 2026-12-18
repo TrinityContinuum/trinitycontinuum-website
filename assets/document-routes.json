@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "revision": "2026-12-18.1",
+  "canonical": "https://trinitycontinuum.com",
+  "entries": [
+    {
+      "id": "directory",
+      "title": "Documents & Golden Library",
+      "path": "/documents.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Main document entrance."
+    },
+    {
+      "id": "revision-record",
+      "title": "Updates & Revisions",
+      "path": "/updates.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Dated public updates and returning-visitor briefing."
+    },
+    {
+      "id": "document-index",
+      "title": "Current Document Index",
+      "path": "/document-index.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Permanent index and downloadable companion."
+    },
+    {
+      "id": "investor-briefing",
+      "title": "Investor packages",
+      "path": "/investor-packages.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Public commercial briefing; not a prospectus."
+    },
+    {
+      "id": "ipo-review",
+      "title": "Investment banking review",
+      "path": "/investors.html#current-ipo-gateways",
+      "audience": "Controlled review entrance",
+      "status": "current",
+      "notes": "Use existing authorization or arrange controlled review."
+    },
+    {
+      "id": "investor-request",
+      "title": "Request controlled investor review",
+      "path": "/gold-request.html?package=investor",
+      "audience": "Controlled review entrance",
+      "status": "current",
+      "notes": "Public request form; does not grant access."
+    },
+    {
+      "id": "engineering",
+      "title": "Engineering packages",
+      "path": "/engineering-packages.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Public technical and manufacturing handoff directory."
+    },
+    {
+      "id": "gold-engineering",
+      "title": "Gold engineering",
+      "path": "/engineering-packages.html#gold",
+      "audience": "Controlled review entrance",
+      "status": "current",
+      "notes": "Configuration-specific engineering access."
+    },
+    {
+      "id": "mumbai-engineering",
+      "title": "Mumbai engineering",
+      "path": "/engineering-packages.html#mumbai",
+      "audience": "Controlled review entrance",
+      "status": "current",
+      "notes": "Separate Mumbai scope."
+    },
+    {
+      "id": "engineering-request",
+      "title": "Request controlled engineering review",
+      "path": "/gold-request.html?package=engineering",
+      "audience": "Controlled review entrance",
+      "status": "current",
+      "notes": "Public request form; does not grant access."
+    },
+    {
+      "id": "library",
+      "title": "Golden Library",
+      "path": "/golden-library.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Public library directory and controlled access routes."
+    },
+    {
+      "id": "library-request",
+      "title": "Request controlled library review",
+      "path": "/gold-request.html?package=library",
+      "audience": "Controlled review entrance",
+      "status": "current",
+      "notes": "Public request form; does not grant access."
+    },
+    {
+      "id": "publications",
+      "title": "Publications",
+      "path": "/publications.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Public publications and commercial communication."
+    },
+    {
+      "id": "research",
+      "title": "Research and evidence",
+      "path": "/research.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Engineering and evidence status."
+    },
+    {
+      "id": "films",
+      "title": "Film presentations",
+      "path": "/film-presentations.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Narrated platform presentations."
+    },
+    {
+      "id": "media",
+      "title": "Media",
+      "path": "/media.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Public media collection."
+    },
+    {
+      "id": "technology",
+      "title": "Technology",
+      "path": "/technology.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Public technology overview."
+    },
+    {
+      "id": "contact",
+      "title": "Contact Trinity",
+      "path": "/contact.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Help with unresolved references and access."
+    },
+    {
+      "id": "meetings",
+      "title": "Meetings",
+      "path": "/meetings.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Published meeting routes."
+    },
+    {
+      "id": "full-site",
+      "title": "Full site overview",
+      "path": "/full-site.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Consolidated public website overview."
+    }
+  ],
+  "legacy": []
+}
