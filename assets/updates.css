@@ -1,0 +1,8 @@
+/* Keep update notices in the existing navy and gold presentation. */
+.revision-list{display:grid;gap:18px}
+.revision-card{min-height:0}
+.revision-kind{font-size:.86rem;font-weight:700;color:var(--gold)!important}
+.revision-card[data-revision-new]{border-left:4px solid var(--gold)}
+.revision-card[data-revision-new] h3::after{content:" · New since your visit";font-size:.72em;font-weight:400;color:var(--gold)}
+#revision-controls button{cursor:pointer;white-space:normal;color:var(--gold);background:transparent}
+#revision-controls[hidden],#revision-controls [hidden],.revision-card[hidden],#revision-empty[hidden]{display:none!important}

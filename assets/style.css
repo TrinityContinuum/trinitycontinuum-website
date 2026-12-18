@@ -59,3 +59,8 @@ a[href$="privacy.html"]{text-decoration:underline;text-underline-offset:2px}
 .trinity-concept-grid .trinity-concept-figure{margin:12px 0 20px}
 .trinity-concept-grid>div{padding:20px 0}
 @media(max-width:700px){.trinity-concept-grid{grid-template-columns:1fr;gap:6px}.trinity-concept-figure{padding:8px}.module-map-hint{font-size:.8rem}}
+
+/* Public revision indicators; static navigation remains accessible without JavaScript. */
+.links a[data-revision-nav]{color:var(--gold);font-weight:700}
+.links a[data-revision-count]::after{content:attr(data-revision-count);display:inline-block;margin-left:.35em;min-width:1.3em;text-align:center;font-size:.82em;color:#09131f;background:var(--gold);border-radius:1em;padding:0 .25em}
+.links a[data-revision-updated]::after{content:"";display:inline-block;width:.42em;height:.42em;border-radius:50%;background:var(--gold);margin-left:.4em;vertical-align:middle}

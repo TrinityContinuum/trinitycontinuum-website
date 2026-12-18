@@ -1,0 +1,30 @@
+name: Public revision continuity
+on:
+  pull_request:
+    paths: ['**.html', 'assets/**', 'sitemap.xml', 'scripts/check-public-revisions.py', 'tests/revision-briefing.spec.cjs', '.github/workflows/revision-continuity.yml']
+  push:
+    branches: [main]
+    paths: ['**.html', 'assets/**', 'sitemap.xml', 'scripts/check-public-revisions.py', 'tests/revision-briefing.spec.cjs', '.github/workflows/revision-continuity.yml']
+permissions:
+  contents: read
+jobs:
+  revision-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Validate publication record and link continuity
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/check-public-revisions.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing browser test tooling
+        run: npm install --no-save --package-lock=false @playwright/test && npx playwright install --with-deps chromium
+      - name: Verify visitor briefing
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/trinity-revision-http.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/updates.html >/dev/null && break; sleep 1; done
+          npx playwright test tests/revision-briefing.spec.cjs --reporter=line
