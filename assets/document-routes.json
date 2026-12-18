@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "2026-12-18.2",
+  "revision": "2026-12-18.3",
   "canonical": "https://trinitycontinuum.com",
   "entries": [
     {
@@ -26,6 +26,14 @@
       "audience": "Public",
       "status": "current",
       "notes": "Permanent index and downloadable companion."
+    },
+    {
+      "id": "investment-overview",
+      "title": "Investment Overview",
+      "path": "/investment-overview.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Concise corporate investment map; confidential financing remains controlled."
     },
     {
       "id": "investor-briefing",
