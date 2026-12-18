@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "2026-12-18.1",
+  "revision": "2026-12-18.2",
   "canonical": "https://trinitycontinuum.com",
   "entries": [
     {
@@ -162,6 +162,14 @@
       "audience": "Public",
       "status": "current",
       "notes": "Consolidated public website overview."
+    },
+    {
+      "id": "strategic-overview",
+      "title": "Strategic Overview",
+      "path": "/strategic-overview.html",
+      "audience": "Public",
+      "status": "current",
+      "notes": "Integrated development strategy and capital sequencing overview."
     }
   ],
   "legacy": []
