@@ -54,3 +54,17 @@ test('homepage introduction keeps access to presentations, full site and privacy
  await expect(page.locator('#trinity-consent-banner')).toHaveCount(0);
  await expect(page.locator('#trinity-privacy-settings')).toBeVisible();
 });
+
+test('CAD, JSCAD and missing-page template participate only after consent', async({page})=>{
+ await page.route(/https:\/\/(?:www\.)?googletagmanager\.com\//,r=>r.fulfill({status:200,contentType:'application/javascript',body:'/* isolated analytics test */'}));
+ for(const path of ['cad.html','jscad.html','404.html']){
+  await page.goto(BASE+'/'+path+'?test_private_value=do-not-send',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#trinity-privacy-settings')).toBeVisible();
+  await page.evaluate(()=>window.TRINITY_SET_ANALYTICS_CONSENT('accepted'));
+  await expect.poll(()=>page.evaluate(()=>window.dataLayer?.filter(x=>x[0]==='config').length)).toBe(1);
+  const data=await page.evaluate(()=>{const x=window.dataLayer.find(x=>x[0]==='config');return {path:x[2].page_location,ref:x[2].page_referrer,signals:x[2].allow_google_signals};});
+  expect(data.path).toBe(BASE+'/'+path);
+  expect(data.ref).not.toContain('test_private_value');
+  expect(data.signals).toBe(false);
+ }
+});

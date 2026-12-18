@@ -2,6 +2,8 @@ name: Analytics consent regression
 on:
   pull_request:
     paths:
+      - '**.html'
+      - 'scripts/check-analytics-coverage.py'
       - 'assets/site.js'
       - 'assets/config.js'
       - 'tests/analytics-consent.test.cjs'
@@ -17,4 +19,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: python3 scripts/check-analytics-coverage.py
       - run: node --test tests/analytics-consent.test.cjs
