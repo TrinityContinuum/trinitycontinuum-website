@@ -11,7 +11,10 @@
   window.dataLayer=window.dataLayer||[];
   window.gtag=function(){window.dataLayer.push(arguments);};
   window.gtag('js',new Date());
-  window.gtag('config',id,{send_page_view:true,page_location:location.origin+location.pathname,allow_google_signals:false,allow_ad_personalization_signals:false});
+  // Use only a public page path; never send arbitrary missing URLs or referrer query strings.
+  const reportPath=document.querySelector('meta[name="trinity-analytics-path"]')?.content==='/404.html'?'/404.html':location.pathname;
+  let referrer='';try{if(document.referrer){const r=new URL(document.referrer);if(r.protocol==='https:'||r.protocol==='http:')referrer=r.origin+'/';}}catch(e){}
+  window.gtag('config',id,{send_page_view:true,page_location:location.origin+reportPath,page_referrer:referrer,allow_google_signals:false,allow_ad_personalization_signals:false});
   const script=document.createElement('script');script.async=true;
   script.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);
   document.head.appendChild(script);
@@ -42,7 +45,7 @@
   if(choice!==null)return;
   const panel=document.createElement('section');panel.id='trinity-consent-banner';panel.className='trinity-consent-banner';panel.setAttribute('aria-label','Analytics privacy choices');
   const p=document.createElement('p');p.textContent='May we use optional Google Analytics to understand website visits? Declining keeps analytics off. ';
-  const a=document.createElement('a');a.href='privacy.html';a.textContent='Privacy notice';p.append(a);
+  const a=document.createElement('a');a.href='/privacy.html';a.textContent='Privacy notice';p.append(a);
   const actions=document.createElement('div');actions.className='trinity-consent-actions';
   for(const [label,value] of [['Decline','declined'],['Accept analytics','accepted']]){
    const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>update(value));actions.append(b);
