@@ -378,3 +378,25 @@ test('explicit intro replay works after completion and internal navigation witho
   await page.goto(base+'/index.html?view=site');
   await expect(page.locator('#trinity-film-intro')).toHaveCount(0);
 });
+
+
+for (const [device, viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]) {
+  test('public Investment Overview indexability, layout and PDF download '+device, async ({page,request}) => {
+    await page.setViewportSize(viewport);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const response = await page.goto(base+'/investment-overview.html');
+    expect(response.status()).toBe(200);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href','https://trinitycontinuum.com/investment-overview.html');
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots).not.toMatch(/noindex|nofollow/i);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth+2)).toBe(false);
+    const link=page.locator('a[href="assets/Trinity-Investment-Overview.pdf"]').first();
+    await expect(link).toBeVisible();
+    const pdf=await request.get(base+'/assets/Trinity-Investment-Overview.pdf');
+    expect(pdf.status()).toBe(200);
+    expect((await pdf.body()).subarray(0,5).toString()).toBe('%PDF-');
+    expect(errors).toEqual([]);
+  });
+}
