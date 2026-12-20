@@ -400,3 +400,27 @@ for (const [device, viewport] of [['desktop',{width:1440,height:900}],['mobile',
     expect(errors).toEqual([]);
   });
 }
+
+
+for(const [device,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]) {
+  test('project needs discovery and honest email handoff '+device,async({page,request})=>{
+    await page.setViewportSize(viewport);
+    for(const entry of ['index.html','industries.html','water.html','energy.html','data-center-environment.html']){
+      const r=await page.goto(base+'/'+entry);
+      expect(r.status()).toBe(200);
+      await expect(page.locator('a[href="project-interest.html"]').first()).toHaveCount(1);
+    }
+    const r=await page.goto(base+'/project-interest.html');
+    expect(r.status()).toBe(200);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth+2)).toBe(false);
+    await expect(page.locator('input[name="water_volume"]')).toBeVisible();
+    await expect(page.locator('input[name="power_load"]')).toBeVisible();
+    await expect(page.locator('input[name="water_quality"]')).toBeVisible();
+    await expect(page.locator('input[name="thermal_duty"]')).toBeVisible();
+    await expect(page.locator('textarea[name="site_constraints"]')).toBeVisible();
+    await expect(page.locator('#project-interest-feedback')).toContainText('must send');
+    const script=await request.get(base+'/assets/project-interest.js');
+    expect(script.status()).toBe(200);
+    expect(await script.text()).toContain("['Water demand / volume','water_volume']");
+  });
+}
