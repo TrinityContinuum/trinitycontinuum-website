@@ -8,7 +8,8 @@ const pages=fs.readdirSync(".").filter(x=>/^[a-z0-9-]+\.html$/i.test(x)).sort();
 const capture=path.resolve("audit-output/browser");
 fs.mkdirSync(capture,{recursive:true});
 // Tests remain independent so one page defect does not suppress other audit evidence.
-test.setTimeout(60000);
+test.setTimeout(90000);
+async function futureDate(page,days){return page.evaluate(days=>{const d=new Date();d.setDate(d.getDate()+days);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},days)}
 
 for(const [device,viewport] of [["desktop",{width:1440,height:900}],["mobile",{width:390,height:844}]]){
  test.describe(device,()=>{
@@ -99,8 +100,8 @@ test("meeting form rejects missing Turnstile without making network submissions"
  await expect(page.locator("#appointment")).toBeVisible();
  await page.locator("#app-name").fill("Synthetic audit only");
  await page.locator("#app-email").fill("audit@example.invalid");
- await page.locator("#date1").fill("2026-12-07");
- await page.locator("#date2").fill("2026-12-08");
+ await page.locator("#date1").fill(await futureDate(page,2));
+ await page.locator("#date2").fill(await futureDate(page,3));
  await page.locator("#time1").fill("13:30");
  await page.locator("#time2").fill("14:30");
  await page.locator("#app-topic").fill("Synthetic browser validation; no live message");
@@ -125,7 +126,7 @@ test("live public deployment follows Jack intro into actual presentation",async(
   if(u.hostname==="trinitycontinuum.com"||u.hostname==="www.trinitycontinuum.com"||u.protocol==="data:")return route.continue();
   return route.abort();
  });
- const r=await page.goto("https://trinitycontinuum.com/index.html?site_audit=20261122",{waitUntil:"domcontentloaded",timeout:30000});
+ const r=await page.goto("https://trinitycontinuum.com/index.html?view=intro",{waitUntil:"domcontentloaded",timeout:30000});
  expect(r.status()).toBe(200);
  await expect(page.locator("#trinity-film-intro")).toBeVisible({timeout:12000});
  await expect(page.locator("#trinity-intro-video")).toHaveAttribute("src","assets/TC-cinematic-opening-REV06.mp4");
@@ -157,8 +158,8 @@ async function fillInternalMeetingAudit(page){
  await page.locator("#app-name").fill("Trinity Test — local mock only");
  await page.locator("#app-email").fill("synthetic@example.invalid");
  await page.locator("#app-org").fill("Internal controlled acceptance");
- await page.locator("#date1").fill("2026-12-10");
- await page.locator("#date2").fill("2026-12-11");
+ await page.locator("#date1").fill(await futureDate(page,2));
+ await page.locator("#date2").fill(await futureDate(page,3));
  await page.locator("#time1").fill("13:30");
  await page.locator("#time2").fill("14:30");
  await page.locator("#app-topic").fill("Test only; no visitor record or real appointment");
@@ -223,3 +224,28 @@ test("mock fail-closed: no confirmed D1 intake means no Web3Forms notification",
  await expect(page.locator("#appointmentStatus")).toContainText("queue could not confirm",{timeout:10000});
  expect(queue).toBe(1);expect(notices).toBe(0);
 });
+
+// Actual visitor-side image decoding, both approved gallery locations on both viewports.
+for(const [label,viewport] of [["desktop",{width:1440,height:900}],["mobile",{width:390,height:844}]]){
+ test.describe("live gallery "+label,()=>{
+  test.use({viewport});
+  for(const name of ["product-development.html","media.html"]){
+   test(name+" displays every approved concept illustration",async({page})=>{
+    await page.route("**/*",route=>{const u=new URL(route.request().url());return u.hostname==="trinitycontinuum.com"||u.hostname==="www.trinitycontinuum.com"||u.protocol==="data:"?route.continue():route.abort()});
+    const res=await page.goto("https://trinitycontinuum.com/"+name,{waitUntil:"domcontentloaded",timeout:30000});
+    expect(res.status()).toBe(200);
+    const imgs=page.locator('img[src*="assets/horizons/"]');
+    await expect(imgs).toHaveCount(10);
+    const broken=[];
+    for(let i=0;i<10;i++){
+     const el=imgs.nth(i);
+     await el.scrollIntoViewIfNeeded();
+     try{await expect.poll(()=>el.evaluate(x=>x.complete&&x.naturalWidth>0),{timeout:5000}).toBe(true)}catch(e){broken.push(await el.getAttribute("src"))}
+    }
+    await page.screenshot({path:path.join(capture,"live-"+name.replace(".html","")+"-"+label+".png"),fullPage:true,animations:"disabled",timeout:30000});
+    expect(broken).toEqual([]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3)).toBe(true);
+   });
+  }
+ });
+}

@@ -1,6 +1,11 @@
 name: Whole public-facing site acceptance audit
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/public-site-audit.mjs'
+      - 'tests/forward-site-audit.spec.cjs'
+      - '.github/workflows/forward-site-audit.yml'
   push:
     branches: [main]
     paths:
